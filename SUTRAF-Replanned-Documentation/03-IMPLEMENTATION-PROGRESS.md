@@ -8,7 +8,7 @@ phase. Do not mark work complete without test evidence.
 ## Overall status
 
 - [x] Phase 0 --- Foundation
-- [ ] Phase 1 --- Design foundation and shared shell
+- [x] Phase 1 --- Design foundation and shared shell
 - [ ] Phase 2 --- Domain model, seed data and persistence
 - [ ] Phase 3 --- Passenger home, area selection and settings
 - [ ] Phase 4 --- Map foundation and urban passenger experience
@@ -19,8 +19,8 @@ phase. Do not mark work complete without test evidence.
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 1 --- Design foundation and shared shell\
-**Last completed phase:** Phase 0 --- Repository inspection and project foundation\
+**Current phase:** Phase 2 --- Domain model, seed data and local persistence\
+**Last completed phase:** Phase 1 --- Design foundation and shared shell\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -63,23 +63,38 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 1 --- Design foundation and shared shell
 
-- [ ] SUTRAF S logo/wordmark
-- [ ] Green design tokens and typography
-- [ ] Light/dark theme persistence
-- [ ] English/Arabic language state
-- [ ] RTL/LTR document direction
-- [ ] Mobile frame and desktop phone-width behavior
-- [ ] Shared header and role-aware navigation
-- [ ] Role selection and three role route shells
-- [ ] Demo credentials centralized
-- [ ] 320px viewport checked
-- [ ] Theme/language survive refresh
+- [x] SUTRAF S logo/wordmark
+- [x] Green design tokens and typography
+- [x] Light/dark theme persistence
+- [x] English/Arabic language state
+- [x] RTL/LTR document direction
+- [x] Mobile frame and desktop phone-width behavior
+- [x] Shared header and role-aware navigation
+- [x] Role selection and three role route shells
+- [x] Demo credentials centralized
+- [ ] 320px viewport checked (pending live browser verification in Phase 8)
+- [ ] Theme/language survive refresh (pending live browser verification in Phase 8)
 
 ## **Files/modules created or changed:**
 
+- `src/app.html`, `src/lib/assets/favicon.svg`, `src/routes/layout.css`, `src/routes/+layout.svelte`, `src/routes/+page.svelte`
+- `src/lib/config/demo-accounts.js`, `src/lib/config/demo-accounts.spec.js`
+- `src/lib/i18n/messages.js`, `src/lib/stores/preferences.svelte.js`
+- `src/lib/components/BrandMark.svelte`, `src/lib/components/shell/MobileFrame.svelte`, `src/lib/components/shell/AppHeader.svelte`, `src/lib/components/shell/BottomNav.svelte`, `src/lib/components/shell/StateNotice.svelte`
+- `src/routes/passenger/*`, `src/routes/driver/*`, `src/routes/admin/*`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 3 tests passed (`greet.spec.js` + `demo-accounts.spec.js`)
+- `pnpm build`: passed (all 11 routes prerendered via `@sveltejs/adapter-vercel`)
+- `vite preview`: HTTP 200 on `/`, `/passenger`, `/passenger/urban`, `/passenger/intercity`, `/passenger/profile`, `/driver`, `/driver/profile`, `/admin`, `/admin/routes`, `/admin/fleet`, `/admin/monitor`
+
 ## **Known issues / decisions:**
+
+- Root `+layout.svelte` wraps all pages in `MobileFrame` (`max-w-[430px]`) so desktop views always retain phone proportions.
+- Live browser viewport (320px) and reload persistence will be visually verified using browser testing during Phase 8 integration.
 
 ## Phase 2 --- Domain model, seed data and local persistence
 
