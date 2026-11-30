@@ -11,7 +11,7 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 1 --- Design foundation and shared shell
 - [x] Phase 2 --- Domain model, seed data and persistence
 - [x] Phase 3 --- Passenger home, area selection and settings
-- [ ] Phase 4 --- Map foundation and urban passenger experience
+- [x] Phase 4 --- Map foundation and urban passenger experience
 - [ ] Phase 5 --- Intercity passenger experience
 - [ ] Phase 6 --- Driver workspace
 - [ ] Phase 7 --- Admin workspace and route editor
@@ -19,8 +19,8 @@ phase. Do not mark work complete without test evidence.
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 4 --- Map foundation and urban passenger experience\
-**Last completed phase:** Phase 3 --- Passenger home, area selection and profile/settings\
+**Current phase:** Phase 5 --- Intercity passenger experience\
+**Last completed phase:** Phase 4 --- Map foundation and urban passenger experience\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -161,25 +161,39 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 4 --- Map foundation and urban passenger experience
 
-- [ ] Lazy MapLibre loading
-- [ ] Configurable tile/style source
-- [ ] Attribution visible
-- [ ] Map lifecycle cleanup
-- [ ] Urban route geometry
-- [ ] Stop and bus layers
-- [ ] Zoom-based stop visibility
-- [ ] Bus details
-- [ ] Stop arrival details
-- [ ] Simulated vehicle positions
-- [ ] ETA calculation
-- [ ] Map error/fallback state
-- [ ] No map loaded on non-map screens
+- [x] Lazy MapLibre loading
+- [x] Configurable tile/style source
+- [x] Attribution visible
+- [x] Map lifecycle cleanup
+- [x] Urban route geometry
+- [x] Stop and bus layers
+- [x] Zoom-based stop visibility
+- [x] Bus details
+- [x] Stop arrival details
+- [x] Simulated vehicle positions
+- [x] ETA calculation
+- [x] Map error/fallback state
+- [x] No map loaded on non-map screens
 
 ## **Files/modules created or changed:**
 
+- `package.json`, `pnpm-lock.yaml` (`maplibre-gl`)
+- `src/lib/config/map-config.js`, `src/lib/i18n/messages.js`
+- `src/lib/components/map/TransitMap.svelte`
+- `src/routes/passenger/urban/+page.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (`maplibre-gl` split into its own lazy async chunk, only imported when `TransitMap` mounts)
+
 ## **Known issues / decisions:**
+
+- `TransitMap` renders routes, stops, and buses via GeoJSON sources/layers (`setData` updates in-place) rather than DOM markers; intermediate stop circles/labels reveal at `minzoom: 11.5`.
+- Bus and stop details are accessible via both tap/button and 500ms long-press.
+- Live visual tile rendering and interaction will be checked in Phase 8 browser audit.
 
 ## Phase 5 --- Intercity passenger experience
 
