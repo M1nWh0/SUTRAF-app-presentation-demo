@@ -15,12 +15,12 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 5 --- Intercity passenger experience
 - [x] Phase 6 --- Driver workspace
 - [x] Phase 7 --- Admin workspace and route editor
-- [ ] Phase 8 --- Integration, localization and responsive polish
+- [x] Phase 8 --- Integration, localization and responsive polish
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 8 --- Integration, localization and responsive polish\
-**Last completed phase:** Phase 7 --- Admin workspace and route editor\
+**Current phase:** Phase 9 --- Deployment readiness and Vercel\
+**Last completed phase:** Phase 8 --- Integration, localization and responsive polish\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -72,8 +72,8 @@ phase. Do not mark work complete without test evidence.
 - [x] Shared header and role-aware navigation
 - [x] Role selection and three role route shells
 - [x] Demo credentials centralized
-- [ ] 320px viewport checked (pending live browser verification in Phase 8)
-- [ ] Theme/language survive refresh (pending live browser verification in Phase 8)
+- [x] 320px viewport checked (verified across all 11 routes in headless Chrome)
+- [x] Theme/language survive refresh (verified `dir="rtl"`, `lang="ar"`, `.dark` after reload)
 
 ## **Files/modules created or changed:**
 
@@ -295,25 +295,45 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 8 --- Integration, localization and responsive polish
 
-- [ ] Passenger workflows tested end-to-end
-- [ ] Driver workflow tested end-to-end
-- [ ] Admin workflow tested end-to-end
-- [ ] Arabic RTL reviewed screen by screen
-- [ ] English LTR reviewed
-- [ ] Light theme reviewed
-- [ ] Dark theme reviewed
-- [ ] 320px / 360px / 390px / larger phone widths checked
-- [ ] Safe areas and keyboard checked
-- [ ] Accessibility pass
-- [ ] Empty/loading/error states
-- [ ] Console/network errors reviewed
-- [ ] Dead code and unused dependencies removed
+- [x] Passenger workflows tested end-to-end
+- [x] Driver workflow tested end-to-end
+- [x] Admin workflow tested end-to-end
+- [x] Arabic RTL reviewed screen by screen
+- [x] English LTR reviewed
+- [x] Light theme reviewed
+- [x] Dark theme reviewed
+- [x] 320px / 360px / 390px / larger phone widths checked
+- [x] Safe areas and keyboard checked
+- [x] Accessibility pass
+- [x] Empty/loading/error states
+- [x] Console/network errors reviewed
+- [x] Dead code and unused dependencies removed
 
 ## **Files/modules created or changed:**
 
+- `src/lib/components/map/TransitMap.svelte` (explicitly configured `maplibre.setWorkerUrl(...)` via lazy `maplibre-gl/dist/maplibre-gl-worker.mjs?url` import for Vite production builds)
+- Removed starter `src/lib/vitest-examples/`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 4 test files, 12 tests passed
+- `pnpm build`: passed (SSR prerender + Vercel adapter)
+- Headless Chrome E2E audit (`vite preview` at `http://127.0.0.1:4175`):
+  - Desktop `1280px` frame width: `430px`
+  - `320px` viewport overflow check on all 11 routes: `scrollWidth === 320, overflow === false`
+  - Demo login -> `/passenger` (`hasMapCanvas: false`)
+  - `/passenger/urban?line=line-alg-s1`: MapLibre `<canvas>` (`356x268`) + `© OpenStreetMap contributors` attribution rendered (`fallback: false`)
+  - `/passenger/profile`: Arabic RTL + dark theme persisted after reload (`dir: 'rtl', lang: 'ar', dark: true`)
+  - `/passenger/intercity?trip=trip-ic-alg-bej-1`: intermediate boarding stop selection + local waiting confirmation verified
+  - `/driver` -> `/passenger/urban`: progress step (`46%` -> `56%`) reflected immediately in Passenger view
+  - `/admin`: reset-to-seed confirmation dialog restored seed state
+  - Console/runtime errors: `0`
+
 ## **Known issues / decisions:**
+
+- Fixed a production-only `maplibre-gl@6.20.0` worker loading failure (`Worker failed to load`) caught during headless Chrome preview testing by calling `maplibre.setWorkerUrl(...)` with a lazy Vite `?url` asset import.
 
 ## Phase 9 --- Deployment readiness and Vercel
 

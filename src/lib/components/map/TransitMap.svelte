@@ -236,11 +236,16 @@
 		}
 
 		try {
-			const [maplibreMod] = await Promise.all([
+			const [maplibreMod, workerMod] = await Promise.all([
 				import('maplibre-gl'),
+				import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
 				import('maplibre-gl/dist/maplibre-gl.css')
 			]);
 			const maplibre = /** @type {any} */ (maplibreMod).default ?? maplibreMod;
+			const workerUrl = /** @type {any} */ (workerMod)?.default ?? workerMod;
+			if (typeof workerUrl === 'string' && typeof maplibre.setWorkerUrl === 'function') {
+				maplibre.setWorkerUrl(workerUrl);
+			}
 			if (!containerEl) return;
 
 			const initialPoints = [...routeCoordinates, ...stops.map((s) => s.coordinates)];
