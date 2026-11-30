@@ -9,7 +9,7 @@ phase. Do not mark work complete without test evidence.
 
 - [x] Phase 0 --- Foundation
 - [x] Phase 1 --- Design foundation and shared shell
-- [ ] Phase 2 --- Domain model, seed data and persistence
+- [x] Phase 2 --- Domain model, seed data and persistence
 - [ ] Phase 3 --- Passenger home, area selection and settings
 - [ ] Phase 4 --- Map foundation and urban passenger experience
 - [ ] Phase 5 --- Intercity passenger experience
@@ -19,8 +19,8 @@ phase. Do not mark work complete without test evidence.
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 2 --- Domain model, seed data and local persistence\
-**Last completed phase:** Phase 1 --- Design foundation and shared shell\
+**Current phase:** Phase 3 --- Passenger home, area selection and profile/settings\
+**Last completed phase:** Phase 2 --- Domain model, seed data and local persistence\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -98,20 +98,35 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 2 --- Domain model, seed data and local persistence
 
-- [ ] Core entities defined
-- [ ] Stable IDs and references used
-- [ ] Seed data added and labelled as mock
-- [ ] Repository/service separation
-- [ ] SSR-safe local persistence
-- [ ] Reset-to-seed-data action
-- [ ] Data validation
-- [ ] Core data operations tested
+- [x] Core entities defined
+- [x] Stable IDs and references used
+- [x] Seed data added and labelled as mock
+- [x] Repository/service separation
+- [x] SSR-safe local persistence
+- [x] Reset-to-seed-data action
+- [x] Data validation
+- [x] Core data operations tested
 
 ## **Files/modules created or changed:**
 
+- `src/lib/domain/models.js`, `src/lib/domain/validation.js`, `src/lib/domain/geometry.js`
+- `src/lib/data/seed.js`
+- `src/lib/repositories/persistence.js`, `src/lib/repositories/transport-repository.js`
+- `src/lib/services/transport-service.js`
+- `src/lib/stores/transport.svelte.js`
+- `src/lib/domain/validation.spec.js`, `src/lib/domain/geometry.spec.js`, `src/lib/services/transport-service.spec.js`
+- `src/routes/+layout.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (SSR prerender + Vercel adapter)
+
 ## **Known issues / decisions:**
+
+- Browser storage is guarded via `typeof window !== 'undefined'` and `try/catch`; edits persist locally in the same browser profile and synchronize across tabs via `storage` events, without cross-device backend sync.
 
 ## Phase 3 --- Passenger home, area selection and profile/settings
 

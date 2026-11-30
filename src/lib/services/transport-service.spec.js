@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { createLineString } from '#lib/domain/models.js';
+import { createTransportRepository } from '#lib/repositories/transport-repository.js';
+import { createTransportService } from './transport-service.js';
+
+function createMemoryStorage() {
+	/** @type {Map<string, string>} */
+	const map = new Map();
+	return /** @type {Storage} */ ({
+		get length() {
+			return map.size;
+		},
+		clear() {
+			map.clear();
+		},
+		getItem(key) {
+			return map.has(key) ? /** @type {string} */ (map.get(key)) : null;
+		},
+		key(index) {
+			return Array.from(map.keys())[index] ?? null;
+		},
+		removeItem(key) {
+			map.delete(key);
+		},
+		setItem(key, value) {
+			map.set(key, String(value));
+		}
+	});
+}
+
+describe('transportService + local persistence', () => {
+	it('persists local edits across repository reloads and resets back to seed', () => {
+		const storage = createMemoryStorage();
+		const service = createTransportService(createTransportRepository(storage));
+
+		service.saveBus({
+			id: 'bus-custom',
+			label: 'STF-999',
+			model: 'Demo Coach',
+			capacity: 50,
+			status: 'active',
+			notes: 'Test'
+		});
+
+		const reloaded = createTransportService(createTransportRepository(storage));
+		expect(reloaded.getDataset().buses.some((b) => b.id === 'bus-custom')).toBe(true);
+
+		reloaded.resetToSeed();
+		expect(reloaded.getDataset().buses.some((b) => b.id === 'bus-custom')).toBe(false);
+	});
+
+	it('updates trip progress and status consistently and blocks invalid transitions', () => {
+		const storage = createMemoryStorage();
+		const service = createTransportService(createTransportRepository(storage));
+
+		service.transitionTripStatus('trip-ic-alg-bej-2', 'Running');
+		service.setTripProgress('trip-ic-alg-bej-2', 0.5);
+
+		const ds = service.getDataset();
+		const trip = ds.trips.find((t) => t.id === 'trip-ic-alg-bej-2');
+		const pos = ds.vehiclePositions.find((p) => p.tripId === 'trip-ic-alg-bej-2');
+		expect(trip?.status).toBe('Running');
+		expect(pos?.progress).toBe(0.5);
+
+		expect(() => service.transitionTripStatus('trip-ic-alg-bej-2', 'Scheduled')).toThrow();
+	});
+
+	it('supports intercity search, passenger intent, and protects referenced stops from deletion', () => {
+		const storage = createMemoryStorage();
+		const service = createTransportService(createTransportRepository(storage));
+
+		const trips = service.searchIntercityTrips('city-algiers-centre', 'city-bejaia-centre');
+		expect(trips.length).toBe(2);
+
+		service.setPassengerIntent('trip-ic-alg-bej-1', 'stop-ic-bouira');
+		expect(service.getDataset().passengerIntents[0].boardingStopId).toBe('stop-ic-bouira');
+
+		expect(() => service.deleteStop('stop-alg-audin')).toThrow();
+
+		service.saveStop({
+			id: 'stop-temp',
+			cityId: 'city-algiers-centre',
+			wilayaId: 'wilaya-16',
+			nameEn: 'Temp Stop',
+			nameAr: 'محطة مؤقتة',
+			coordinates: [3.06, 36.75],
+			kind: 'urban'
+		});
+		service.saveUrbanLine({
+			id: 'line-temp',
+			cityId: 'city-algiers-centre',
+			wilayaId: 'wilaya-16',
+			code: 'T1',
+			nameEn: 'Temp Line',
+			nameAr: 'خط مؤقت',
+			color: '#15803d',
+			originLabelEn: 'A',
+			originLabelAr: 'أ',
+			destinationLabelEn: 'B',
+			destinationLabelAr: 'ب',
+			descriptionEn: 'Demo',
+			descriptionAr: 'تجريبي',
+			stopIds: ['stop-alg-audin', 'stop-temp'],
+			geometry: createLineString([
+				[3.0556, 36.7689],
+				[3.06, 36.75]
+			]),
+			status: 'active'
+		});
+		expect(
+			service.getUrbanLinesForCity('city-algiers-centre').some((l) => l.id === 'line-temp')
+		).toBe(true);
+		expect(service.validateCurrentDataset().valid).toBe(true);
+	});
+});

@@ -2,9 +2,10 @@
 	import { Switch as SwitchPrimitive } from 'bits-ui';
 	import { cn } from '#lib/utils.js';
 
+	/** @type {{ ref?: HTMLElement | null, class?: string, checked?: boolean, size?: 'default' | 'sm', [key: string]: any }} */
 	let {
 		ref = $bindable(null),
-		class: className,
+		class: className = undefined,
 		checked = $bindable(false),
 		size = 'default',
 		...restProps

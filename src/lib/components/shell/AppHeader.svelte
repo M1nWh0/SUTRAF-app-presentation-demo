@@ -27,7 +27,9 @@
 	} = $props();
 
 	let badgeVariant = $derived(
-		roleTone === 'admin' ? 'default' : roleTone === 'driver' ? 'secondary' : 'outline'
+		/** @type {'default' | 'secondary' | 'outline'} */ (
+			roleTone === 'admin' ? 'default' : roleTone === 'driver' ? 'secondary' : 'outline'
+		)
 	);
 </script>
 

@@ -1,9 +1,10 @@
 <script>
 	import { cn } from '#lib/utils.js';
+	/** @type {{ ref?: HTMLElement | null, class?: string, children?: import('svelte').Snippet, size?: 'default' | 'sm', [key: string]: any }} */
 	let {
 		ref = $bindable(null),
-		class: className,
-		children,
+		class: className = undefined,
+		children = undefined,
 		size = 'default',
 		...restProps
 	} = $props();

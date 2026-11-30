@@ -1,5 +1,6 @@
-import { browser } from '$app/environment';
 import { messages } from '#lib/i18n/messages.js';
+
+const browser = typeof window !== 'undefined';
 
 const STORAGE_KEY = 'sutraf.preferences.v1';
 

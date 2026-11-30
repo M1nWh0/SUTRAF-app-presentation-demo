@@ -1,11 +1,12 @@
 <script>
 	import { cn } from '#lib/utils.js';
+	/** @type {{ ref?: HTMLInputElement | null, value?: any, type?: string, files?: FileList, class?: string, 'data-slot'?: string, [key: string]: any }} */
 	let {
 		ref = $bindable(null),
 		value = $bindable(),
-		type,
+		type = 'text',
 		files = $bindable(),
-		class: className,
+		class: className = undefined,
 		'data-slot': dataSlot = 'input',
 		...restProps
 	} = $props();
