@@ -19,7 +19,7 @@ phase. Do not mark work complete without test evidence.
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 9 --- Deployment readiness and Vercel\
+**Current phase:** Stopped after Phase 8 per user goal update (Phases 9–10 deferred)\
 **Last completed phase:** Phase 8 --- Integration, localization and responsive polish\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
@@ -322,13 +322,13 @@ phase. Do not mark work complete without test evidence.
 - `pnpm build`: passed (SSR prerender + Vercel adapter)
 - Headless Chrome E2E audit (`vite preview` at `http://127.0.0.1:4175`):
   - Desktop `1280px` frame width: `430px`
-  - `320px` viewport overflow check on all 11 routes: `scrollWidth === 320, overflow === false`
-  - Demo login -> `/passenger` (`hasMapCanvas: false`)
-  - `/passenger/urban?line=line-alg-s1`: MapLibre `<canvas>` (`356x268`) + `© OpenStreetMap contributors` attribution rendered (`fallback: false`)
-  - `/passenger/profile`: Arabic RTL + dark theme persisted after reload (`dir: 'rtl', lang: 'ar', dark: true`)
-  - `/passenger/intercity?trip=trip-ic-alg-bej-1`: intermediate boarding stop selection + local waiting confirmation verified
-  - `/driver` -> `/passenger/urban`: progress step (`46%` -> `56%`) reflected immediately in Passenger view
-  - `/admin`: reset-to-seed confirmation dialog restored seed state
+  - `320px`, `360px`, and `390px` viewport overflow check on all 11 routes (EN LTR and AR RTL): `scrollWidth <= clientWidth` (`overflow: false`)
+  - Demo login validation + `/passenger` (`hasMapCanvas: false`) + Wilaya → City area switching
+  - `/passenger/urban?line=line-alg-s1`: MapLibre `<canvas>` (`356x268`) + `© OpenStreetMap contributors` attribution rendered (`fallback: false`), Step bus, Bus & Trip Details dialog, and Stop Arrival Estimate dialog verified
+  - `/passenger/profile`: QR scanner demo dialog + Arabic RTL + dark theme persisted after reload (`dir: 'rtl', lang: 'ar', dark: true`)
+  - `/passenger/intercity?trip=trip-ic-alg-bej-1`: search, swap, intermediate boarding stop selection + local waiting confirmation persisted across reload
+  - `/driver` -> `/passenger/urban`: progress step reflected immediately in Passenger view
+  - `/admin/routes` -> `/passenger/urban` -> `/admin`: admin-created urban line `S9` appeared in Passenger Urban list and was cleanly removed by reset-to-seed confirmation
   - Console/runtime errors: `0`
 
 ## **Known issues / decisions:**
