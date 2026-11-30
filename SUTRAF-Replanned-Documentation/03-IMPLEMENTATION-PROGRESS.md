@@ -10,7 +10,7 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 0 --- Foundation
 - [x] Phase 1 --- Design foundation and shared shell
 - [x] Phase 2 --- Domain model, seed data and persistence
-- [ ] Phase 3 --- Passenger home, area selection and settings
+- [x] Phase 3 --- Passenger home, area selection and settings
 - [ ] Phase 4 --- Map foundation and urban passenger experience
 - [ ] Phase 5 --- Intercity passenger experience
 - [ ] Phase 6 --- Driver workspace
@@ -19,8 +19,8 @@ phase. Do not mark work complete without test evidence.
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 3 --- Passenger home, area selection and profile/settings\
-**Last completed phase:** Phase 2 --- Domain model, seed data and local persistence\
+**Current phase:** Phase 4 --- Map foundation and urban passenger experience\
+**Last completed phase:** Phase 3 --- Passenger home, area selection and profile/settings\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -130,21 +130,34 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 3 --- Passenger home, area selection and profile/settings
 
-- [ ] Passenger home
-- [ ] Urban line list
-- [ ] Wilaya selection
-- [ ] City selection within wilaya
-- [ ] Optional location flow
-- [ ] Manual fallback
-- [ ] Profile/settings
-- [ ] QR scanner demo entry point
-- [ ] Passenger navigation checked in both languages/themes
+- [x] Passenger home
+- [x] Urban line list
+- [x] Wilaya selection
+- [x] City selection within wilaya
+- [x] Optional location flow
+- [x] Manual fallback
+- [x] Profile/settings
+- [x] QR scanner demo entry point
+- [ ] Passenger navigation checked in both languages/themes (code implemented; live browser pass scheduled in Phase 8)
 
 ## **Files/modules created or changed:**
 
+- `src/lib/i18n/messages.js`
+- `src/lib/components/passenger/AreaSelectorSheet.svelte`, `src/lib/components/passenger/QrScannerDialog.svelte`
+- `src/lib/components/ui/*` (optional prop JSDoc updates for Card/Dialog/Sheet)
+- `src/routes/passenger/+layout.svelte`, `src/routes/passenger/+page.svelte`, `src/routes/passenger/urban/+page.svelte`, `src/routes/passenger/profile/+page.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (all routes prerendered with SSR safety)
+
 ## **Known issues / decisions:**
+
+- Guarded `page.url.searchParams` access behind `typeof window !== 'undefined'` in `/passenger/urban` so SvelteKit prerendering works cleanly while supporting `?line=...` deep-links.
+- QR scanner camera permission (`getUserMedia`) is requested exclusively after explicit user click inside the dialog and stops all tracks immediately when closed.
 
 ## Phase 4 --- Map foundation and urban passenger experience
 

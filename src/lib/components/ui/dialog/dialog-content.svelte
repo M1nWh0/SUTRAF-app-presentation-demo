@@ -5,11 +5,12 @@
 	import { cn } from '#lib/utils.js';
 	import DialogOverlay from './dialog-overlay.svelte';
 	import DialogPortal from './dialog-portal.svelte';
+	/** @type {{ ref?: HTMLElement | null, class?: string, portalProps?: any, children?: import('svelte').Snippet, showCloseButton?: boolean, [key: string]: any }} */
 	let {
 		ref = $bindable(null),
-		class: className,
-		portalProps,
-		children,
+		class: className = undefined,
+		portalProps = undefined,
+		children = undefined,
 		showCloseButton = true,
 		...restProps
 	} = $props();

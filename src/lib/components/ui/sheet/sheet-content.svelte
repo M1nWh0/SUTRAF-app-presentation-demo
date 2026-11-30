@@ -5,13 +5,14 @@
 	import { cn } from '#lib/utils.js';
 	import SheetOverlay from './sheet-overlay.svelte';
 	import SheetPortal from './sheet-portal.svelte';
+	/** @type {{ ref?: HTMLElement | null, class?: string, side?: 'top' | 'right' | 'bottom' | 'left', showCloseButton?: boolean, portalProps?: any, children?: import('svelte').Snippet, [key: string]: any }} */
 	let {
 		ref = $bindable(null),
-		class: className,
+		class: className = undefined,
 		side = 'right',
 		showCloseButton = true,
-		portalProps,
-		children,
+		portalProps = undefined,
+		children = undefined,
 		...restProps
 	} = $props();
 </script>

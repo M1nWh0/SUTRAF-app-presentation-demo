@@ -18,7 +18,9 @@ export const messages = {
 			close: 'Close',
 			save: 'Save',
 			cancel: 'Cancel',
-			simulated: 'Simulated'
+			simulated: 'Simulated',
+			sampleDemo: 'Sample demo data',
+			wilayaPrefix: 'Wilaya'
 		},
 		landing: {
 			heroTitle: 'Choose a demo workspace',
@@ -72,15 +74,89 @@ export const messages = {
 				monitor: 'Monitor'
 			}
 		},
+		area: {
+			currentArea: 'Current area',
+			changeArea: 'Change area',
+			modalTitle: 'Select city & wilaya',
+			modalDescription:
+				'Location is optional. You can detect your nearest sample area or pick a wilaya and city manually.',
+			whyLocationTitle: 'Why location is optional',
+			whyLocationBody:
+				'If allowed, your browser coordinates are matched locally against sample cities. Coordinates are never sent to a backend.',
+			detectButton: 'Use my location',
+			detecting: 'Checking location...',
+			statusGranted: 'Location matched',
+			statusDenied: 'Location denied — manual active',
+			statusUnavailable: 'Location unavailable — manual active',
+			statusPrompt: 'Manual selection',
+			matchedNote: 'Matched nearest sample area',
+			deniedNote:
+				'Browser location permission was denied. You can continue using manual wilaya and city selection without interruption.',
+			unavailableNote:
+				'Device location is currently unavailable. Please choose your wilaya and city manually.',
+			stepWilaya: '1. Select wilaya',
+			stepCity: '2. Select city / municipality',
+			searchWilaya: 'Search wilaya by name or code...',
+			searchCity: 'Search city in selected wilaya...',
+			noCitiesInWilaya: 'No cities listed for this wilaya.',
+			applyArea: 'Use selected city'
+		},
+		passengerHome: {
+			greeting: 'Where are you heading?',
+			subGreeting: 'Explore simulated urban bus corridors and intercity journeys.',
+			urbanTitle: 'Urban buses',
+			urbanDesc: 'City lines, stops & simulated arrivals',
+			intercityTitle: 'Intercity trips',
+			intercityDesc: 'City-to-city routes & boarding stops',
+			linesInCity: 'Urban lines in this city',
+			viewAll: 'See all',
+			noLinesTitle: 'No urban lines in this city yet',
+			noLinesDesc:
+				'Try switching to Algiers Centre, Bab Ezzouar, Oran Centre, or Constantine Centre, or add a line in Admin.',
+			switchToAlgiers: 'Switch to Algiers Centre',
+			nearbyStops: 'Sample stops in this city',
+			popularIntercity: 'Popular intercity routes',
+			stopsCount: 'stops',
+			activeBuses: 'active buses'
+		},
+		urban: {
+			title: 'Urban transport',
+			cityScope: 'In selected city',
+			allCitiesScope: 'All demo cities',
+			lineStatus: {
+				active: 'Active',
+				limited: 'Limited',
+				inactive: 'Inactive'
+			},
+			selectLineHint: 'Tap a line to inspect stops, simulated buses, and map.',
+			selectedLine: 'Selected line',
+			backToLines: 'All lines',
+			orderedStops: 'Ordered stops',
+			simulatedBuses: 'Simulated buses on line',
+			noBusesOnLine: 'No active buses currently assigned to this line.'
+		},
+		profile: {
+			title: 'Profile & Settings',
+			demoUserTitle: 'Demo Passenger Profile',
+			demoUserSubtitle: 'Fixed frontend demonstration identity — no personal account data stored.',
+			areaSection: 'Area & Location',
+			urbanCardSection: 'Urban Card (Demo)',
+			scanCardButton: 'Scan urban card',
+			scanCardHint: 'Camera preview demonstration only — card format & fares are not implemented.',
+			qrModalTitle: 'Scan urban card',
+			qrModalDesc:
+				'Camera permission is requested only when you tap below. Card validation, balance, and fare logic are intentionally not implemented in this phase.',
+			startCamera: 'Start camera preview',
+			stopCamera: 'Stop camera',
+			cameraReady: 'Camera preview active (demonstration only — QR decoding not implemented).',
+			cameraDenied:
+				'Camera permission was denied or blocked. You can still use every SUTRAF feature without scanning.',
+			cameraUnavailable: 'No camera device was detected in this browser environment.',
+			cameraIdle: 'Camera is off. Tap "Start camera preview" to test optional permission UX.'
+		},
 		shell: {
-			passengerHomeReady:
-				'Passenger workspace shell active. Area selection, home previews, and profiles will appear here.',
-			passengerUrbanReady:
-				'Urban transport workspace shell active. City bus lines and interactive MapLibre route view will appear here.',
 			passengerIntercityReady:
 				'Intercity journeys workspace shell active. City-to-city search, trip map, and boarding intent will appear here.',
-			passengerProfileReady:
-				'Passenger profile & settings shell active. Theme, language, area preferences, and QR card demo will appear here.',
 			driverTripReady:
 				'Driver trip workspace shell active. Assigned bus, route controls, and simulated trip progression will appear here.',
 			driverProfileReady:
@@ -123,7 +199,9 @@ export const messages = {
 			close: 'إغلاق',
 			save: 'حفظ',
 			cancel: 'إلغاء',
-			simulated: 'محاكاة'
+			simulated: 'محاكاة',
+			sampleDemo: 'بيانات تجريبية',
+			wilayaPrefix: 'ولاية'
 		},
 		landing: {
 			heroTitle: 'اختر مساحة العمل التجريبية',
@@ -176,15 +254,87 @@ export const messages = {
 				monitor: 'المراقبة'
 			}
 		},
+		area: {
+			currentArea: 'المنطقة الحالية',
+			changeArea: 'تغيير المنطقة',
+			modalTitle: 'اختيار المدينة والولاية',
+			modalDescription:
+				'تحديد الموقع اختياري. يمكنك مطابقة أقرب مدينة تجريبية أو اختيار الولاية والمدينة يدوياً.',
+			whyLocationTitle: 'لماذا الموقع اختياري',
+			whyLocationBody:
+				'عند السماح، تتم مطابقة إحداثيات المتصفح محلياً مع المدن التجريبية دون إرسالها لأي خادم.',
+			detectButton: 'تحديد موقعي',
+			detecting: 'جاري التحقق من الموقع...',
+			statusGranted: 'تمت مطابقة الموقع',
+			statusDenied: 'تم رفض الموقع — الاختيار اليدوي مفعل',
+			statusUnavailable: 'الموقع غير متاح — الاختيار اليدوي مفعل',
+			statusPrompt: 'اختيار يدوي',
+			matchedNote: 'تمت مطابقة أقرب منطقة تجريبية',
+			deniedNote:
+				'تم رفض إذن الموقع في المتصفح. يمكنك الاستمرار باستخدام اختيار الولاية والمدينة يدوياً.',
+			unavailableNote: 'خدمة الموقع غير متاحة حالياً. يرجى اختيار الولاية والمدينة يدوياً.',
+			stepWilaya: '1. اختر الولاية',
+			stepCity: '2. اختر المدينة / البلدية',
+			searchWilaya: 'ابحث عن الولاية بالاسم أو الرمز...',
+			searchCity: 'ابحث عن المدينة داخل الولاية المختارة...',
+			noCitiesInWilaya: 'لا توجد مدن مسجلة في هذه الولاية.',
+			applyArea: 'اعتماد المدينة المختارة'
+		},
+		passengerHome: {
+			greeting: 'إلى أين تتجه اليوم؟',
+			subGreeting: 'استكشف خطوط النقل الحضري والرحلات المحاكاة بين المدن.',
+			urbanTitle: 'النقل الحضري',
+			urbanDesc: 'خطوط المدينة والمحطات وأوقات الوصول المحاكاة',
+			intercityTitle: 'رحلات بين المدن',
+			intercityDesc: 'مسارات بين الولايات واختيار محطة الركوب',
+			linesInCity: 'الخطوط الحضرية في هذه المدينة',
+			viewAll: 'عرض الكل',
+			noLinesTitle: 'لا توجد خطوط حضرية في هذه المدينة بعد',
+			noLinesDesc:
+				'جرّب التبديل إلى الجزائر الوسطى أو باب الزوار أو وهران أو قسنطينة، أو أضف خطاً من واجهة الإدارة.',
+			switchToAlgiers: 'الانتقال إلى الجزائر الوسطى',
+			nearbyStops: 'محطات تجريبية في هذه المدينة',
+			popularIntercity: 'مسارات شائعة بين المدن',
+			stopsCount: 'محطات',
+			activeBuses: 'حافلات نشطة'
+		},
+		urban: {
+			title: 'النقل الحضري',
+			cityScope: 'في المدينة المختارة',
+			allCitiesScope: 'كل المدن التجريبية',
+			lineStatus: {
+				active: 'نشط',
+				limited: 'محدود',
+				inactive: 'متوقف'
+			},
+			selectLineHint: 'اضغط على خط لمعاينة المحطات والحافلات المحاكاة والخريطة.',
+			selectedLine: 'الخط المختار',
+			backToLines: 'كل الخطوط',
+			orderedStops: 'المحطات المرتبة',
+			simulatedBuses: 'الحافلات المحاكاة على الخط',
+			noBusesOnLine: 'لا توجد حافلات نشطة مسندة لهذا الخط حالياً.'
+		},
+		profile: {
+			title: 'الحساب والإعدادات',
+			demoUserTitle: 'ملف مسافر تجريبي',
+			demoUserSubtitle: 'هوية عرض ثابتة في الواجهة — لا يتم حفظ أي بيانات شخصية حقيقية.',
+			areaSection: 'المنطقة والموقع',
+			urbanCardSection: 'البطاقة الحضرية (تجريبي)',
+			scanCardButton: 'مسح البطاقة الحضرية',
+			scanCardHint: 'عرض تجريبي للكاميرا فقط — لم يتم تنفيذ تنسيق البطاقة أو التسعير.',
+			qrModalTitle: 'مسح البطاقة الحضرية',
+			qrModalDesc:
+				'يتم طلب إذن الكاميرا فقط عند الضغط أدناه. التحقق من البطاقة والرصيد والتسعير غير منفذة عمداً في هذه المرحلة.',
+			startCamera: 'تشغيل معاينة الكاميرا',
+			stopCamera: 'إيقاف الكاميرا',
+			cameraReady: 'معاينة الكاميرا نشطة (عرض تجريبي فقط — فك تشفير QR غير منفذ).',
+			cameraDenied: 'تم رفض أو حظر إذن الكاميرا. يمكنك استخدام جميع ميزات سوتراف بدون مسح البطاقة.',
+			cameraUnavailable: 'لم يتم العثور على كاميرا في بيئة المتصفح هذه.',
+			cameraIdle: 'الكاميرا متوقفة. اضغط على "تشغيل معاينة الكاميرا" لتجربة طلب الإذن الاختياري.'
+		},
 		shell: {
-			passengerHomeReady:
-				'هيكل الصفحة الرئيسية للمسافر جاهز. سيظهر هنا اختيار المنطقة ومعاينات الخطوط.',
-			passengerUrbanReady:
-				'هيكل النقل الحضري جاهز. ستظهر هنا خطوط الحافلات وخريطة المسار التفاعلية.',
 			passengerIntercityReady:
 				'هيكل النقل بين المدن جاهز. سيظهر هنا البحث بين المدن وخريطة الرحلة وتأكيد الانتظار.',
-			passengerProfileReady:
-				'هيكل الحساب والإعدادات جاهز. ستظهر هنا إعدادات المظهر واللغة والمنطقة وبطاقة QR.',
 			driverTripReady:
 				'هيكل لوحة السائق جاهز. ستظهر هنا الحافلة المسندة وأدوات التحكم في تقدم الرحلة.',
 			driverProfileReady:
