@@ -13,14 +13,14 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 3 --- Passenger home, area selection and settings
 - [x] Phase 4 --- Map foundation and urban passenger experience
 - [x] Phase 5 --- Intercity passenger experience
-- [ ] Phase 6 --- Driver workspace
+- [x] Phase 6 --- Driver workspace
 - [ ] Phase 7 --- Admin workspace and route editor
 - [ ] Phase 8 --- Integration, localization and responsive polish
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 6 --- Driver workspace\
-**Last completed phase:** Phase 5 --- Intercity passenger experience\
+**Current phase:** Phase 7 --- Admin workspace and route editor\
+**Last completed phase:** Phase 6 --- Driver workspace\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -229,20 +229,32 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 6 --- Driver workspace
 
-- [ ] Separate driver interface
-- [ ] Assigned trip and vehicle
-- [ ] Driver profile
-- [ ] Start/pause/finish states
-- [ ] Manual/simulated progress
-- [ ] Passenger view reflects shared local state
-- [ ] Simulated data labelled clearly
-- [ ] No continuous/background GPS
+- [x] Separate driver interface
+- [x] Assigned trip and vehicle
+- [x] Driver profile
+- [x] Start/pause/finish states
+- [x] Manual/simulated progress
+- [x] Passenger view reflects shared local state
+- [x] Simulated data labelled clearly
+- [x] No continuous/background GPS
 
 ## **Files/modules created or changed:**
 
+- `src/lib/i18n/messages.js`
+- `src/routes/driver/+page.svelte`
+- `src/routes/driver/profile/+page.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (all routes prerendered)
+
 ## **Known issues / decisions:**
+
+- Driver workspace filters trips exclusively by `demoDriverId` (`drv-1`) and disables invalid state transitions via `canTransitionTripStatus`.
+- Progress slider, +/-10% steppers, and "Advance to next stop" persist straight to `localStorage` via `transportStore`, making driver progress immediately visible in Passenger urban/intercity views in the same browser profile.
 
 ## Phase 7 --- Admin workspace and route editor
 
