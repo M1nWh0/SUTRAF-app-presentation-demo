@@ -2,7 +2,13 @@
 	import { Tabs as TabsPrimitive } from 'bits-ui';
 	import { cn } from '#lib/utils.js';
 
-	let { ref = $bindable(null), value = $bindable(''), class: className, ...restProps } = $props();
+	/** @type {{ ref?: HTMLElement | null, value?: string, class?: string, [key: string]: any }} */
+	let {
+		ref = $bindable(null),
+		value = $bindable(''),
+		class: className = undefined,
+		...restProps
+	} = $props();
 </script>
 
 <TabsPrimitive.Root

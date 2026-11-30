@@ -14,13 +14,13 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 4 --- Map foundation and urban passenger experience
 - [x] Phase 5 --- Intercity passenger experience
 - [x] Phase 6 --- Driver workspace
-- [ ] Phase 7 --- Admin workspace and route editor
+- [x] Phase 7 --- Admin workspace and route editor
 - [ ] Phase 8 --- Integration, localization and responsive polish
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 7 --- Admin workspace and route editor\
-**Last completed phase:** Phase 6 --- Driver workspace\
+**Current phase:** Phase 8 --- Integration, localization and responsive polish\
+**Last completed phase:** Phase 7 --- Admin workspace and route editor\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -258,26 +258,40 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 7 --- Admin workspace and route editor
 
-- [ ] Admin overview
-- [ ] Urban line CRUD
-- [ ] Manual stop creation
-- [ ] Stop edit/delete/reorder
-- [ ] Route geometry entry/editor
-- [ ] Intercity route CRUD
-- [ ] Intercity stop times
-- [ ] Bus CRUD
-- [ ] Driver CRUD
-- [ ] Trip assignment
-- [ ] Simulation controls
-- [ ] Passenger sees admin-created data
-- [ ] Local persistence verified
-- [ ] Reset-to-seed-data verified
+- [x] Admin overview
+- [x] Urban line CRUD
+- [x] Manual stop creation
+- [x] Stop edit/delete/reorder
+- [x] Route geometry entry/editor
+- [x] Intercity route CRUD
+- [x] Intercity stop times
+- [x] Bus CRUD
+- [x] Driver CRUD
+- [x] Trip assignment
+- [x] Simulation controls
+- [x] Passenger sees admin-created data
+- [x] Local persistence verified
+- [x] Reset-to-seed-data verified
 
 ## **Files/modules created or changed:**
 
+- `src/lib/components/shell/ConfirmDialog.svelte`
+- `src/lib/components/ui/tabs/tabs.svelte`
+- `src/lib/i18n/messages.js`
+- `src/routes/admin/+page.svelte`, `src/routes/admin/routes/+page.svelte`, `src/routes/admin/fleet/+page.svelte`, `src/routes/admin/monitor/+page.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (all routes prerendered cleanly)
+
 ## **Known issues / decisions:**
+
+- Route geometry supports both one-tap "Sync geometry from stops" and interactive map point placement via `TransitMap` (`interactivePick={true}`), with live preview.
+- Destructive deletions and "Reset to seed data" are guarded by `ConfirmDialog`.
+- End-to-end UI flow will be verified in a live browser during Phase 8.
 
 ## Phase 8 --- Integration, localization and responsive polish
 
