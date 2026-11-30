@@ -12,15 +12,15 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 2 --- Domain model, seed data and persistence
 - [x] Phase 3 --- Passenger home, area selection and settings
 - [x] Phase 4 --- Map foundation and urban passenger experience
-- [ ] Phase 5 --- Intercity passenger experience
+- [x] Phase 5 --- Intercity passenger experience
 - [ ] Phase 6 --- Driver workspace
 - [ ] Phase 7 --- Admin workspace and route editor
 - [ ] Phase 8 --- Integration, localization and responsive polish
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Phase 5 --- Intercity passenger experience\
-**Last completed phase:** Phase 4 --- Map foundation and urban passenger experience\
+**Current phase:** Phase 6 --- Driver workspace\
+**Last completed phase:** Phase 5 --- Intercity passenger experience\
 **Current blocker:** None recorded\
 **Last updated:** 2026-11-30
 
@@ -197,22 +197,35 @@ phase. Do not mark work complete without test evidence.
 
 ## Phase 5 --- Intercity passenger experience
 
-- [ ] From city selector
-- [ ] To city selector
-- [ ] Same-city validation
-- [ ] Matching trips
-- [ ] Trip cards and available seats
-- [ ] Stop sequence and planned times
-- [ ] Trip route map
-- [ ] Intermediate boarding stop selection
-- [ ] "I'll wait here" local state
-- [ ] Non-booking disclaimer
+- [x] From city selector
+- [x] To city selector
+- [x] Same-city validation
+- [x] Matching trips
+- [x] Trip cards and available seats
+- [x] Stop sequence and planned times
+- [x] Trip route map
+- [x] Intermediate boarding stop selection
+- [x] "I'll wait here" local state
+- [x] Non-booking disclaimer
 
 ## **Files/modules created or changed:**
 
+- `src/lib/components/passenger/CityPickerDialog.svelte`
+- `src/lib/components/map/TransitMap.svelte` (added non-blocking offline tile notice)
+- `src/lib/i18n/messages.js`
+- `src/routes/passenger/intercity/+page.svelte`
+
 ## **Tests/commands and results:**
 
+- `pnpm check`: passed (0 errors, 0 warnings)
+- `pnpm lint`: passed (prettier + eslint)
+- `pnpm test`: 5 test files, 13 tests passed
+- `pnpm build`: passed (prerendered cleanly with lazy MapLibre chunking)
+
 ## **Known issues / decisions:**
+
+- Added non-blocking `tileWarning` badge in `TransitMap.svelte` when raster map tiles are unreachable offline so the GeoJSON route/stop/bus layers remain usable.
+- "I'll wait here" stores a local `PassengerIntent` in `localStorage` with an explicit disclaimer that it is a frontend demo state, not a real ticket or reservation.
 
 ## Phase 6 --- Driver workspace
 

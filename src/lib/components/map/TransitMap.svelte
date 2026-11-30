@@ -68,6 +68,7 @@
 	let mapReady = $state(false);
 	let loading = $state(true);
 	let mapFailed = $state(false);
+	let tileWarning = $state(false);
 	let currentZoom = $state(DEFAULT_ZOOM);
 	/** @type {ReturnType<typeof setTimeout> | null} */
 	let longPressTimer = null;
@@ -438,10 +439,14 @@
 			instance.on('touchmove', clearLongPress);
 
 			instance.on('error', (event) => {
-				// Only trigger fallback if MapLibre fails before initial load (e.g. fatal style failure).
+				// Only trigger full fallback if MapLibre fails before initial load (e.g. WebGL/style failure).
 				if (!mapReady && event?.error) {
 					loading = false;
 					mapFailed = true;
+					return;
+				}
+				if (event?.sourceId === 'osm-raster') {
+					tileWarning = true;
 				}
 			});
 		} catch {
@@ -521,7 +526,16 @@
 				</Button>
 			</div>
 
-			{#if currentZoom < stopMinZoom && stops.length > 2}
+			{#if tileWarning}
+				<div class="pointer-events-none absolute start-2.5 top-2.5 z-10 max-w-[78%]">
+					<Badge
+						variant="secondary"
+						class="bg-background/90 text-[10px] whitespace-normal shadow-xs"
+					>
+						{t('urban.tileOfflineNote')}
+					</Badge>
+				</div>
+			{:else if currentZoom < stopMinZoom && stops.length > 2}
 				<div class="pointer-events-none absolute start-2.5 top-2.5 z-10">
 					<Badge variant="secondary" class="bg-background/90 text-[10px] shadow-xs">
 						{t('urban.zoomStopsHint')}

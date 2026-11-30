@@ -154,7 +154,40 @@ export const messages = {
 			mapFallbackDesc:
 				'WebGL or map tiles could not be loaded here. You can still inspect every stop, bus, and simulated ETA below.',
 			fitRoute: 'Fit route',
-			zoomStopsHint: 'Zoom in to reveal all stop markers'
+			zoomStopsHint: 'Zoom in to reveal all stop markers',
+			tileOfflineNote: 'Map tiles unreachable — showing route overlay'
+		},
+		intercity: {
+			title: 'Intercity journeys',
+			subtitle: 'Search sample routes between Algerian cities and choose your boarding stop.',
+			fromLabel: 'From city',
+			toLabel: 'To city',
+			selectCityPlaceholder: 'Choose city...',
+			searchCityPlaceholder: 'Search city or wilaya...',
+			swapCities: 'Swap cities',
+			sameCityError: 'Origin and destination cities must be different.',
+			selectBothHint: 'Choose both origin and destination cities to view sample trips.',
+			noTripsTitle: 'No matching sample trips',
+			noTripsDesc:
+				'Try Algiers Centre → Béjaïa Centre, Algiers Centre → Oran Centre, or Constantine Centre → Béjaïa Centre (or add a route in Admin).',
+			matchingTrips: 'Matching sample trips',
+			seatsAvailable: 'seats available',
+			intermediateStops: 'intermediate stops',
+			departure: 'Departure',
+			plannedArrival: 'Planned arrival',
+			backToSearch: 'Back to search',
+			plannedVsSimulatedNote:
+				'Planned schedule times are sample fixtures; live arrival estimates reflect local simulated progress.',
+			plannedTimeLabel: 'Planned',
+			simulatedEtaLabel: 'Simulated ETA',
+			chooseBoardingStop: 'Select boarding stop (origin or intermediate)',
+			boardingStopLabel: 'Boarding stop',
+			waitHereButton: "I'll wait here",
+			waitingConfirmedTitle: 'Waiting intent recorded locally',
+			waitingConfirmedDesc:
+				'Demonstration state only — not a ticket, reservation, or message to a real operator.',
+			clearIntent: 'Clear intent',
+			destinationOnlyHint: 'Final destination (disembark only)'
 		},
 		profile: {
 			title: 'Profile & Settings',
@@ -354,7 +387,40 @@ export const messages = {
 			mapFallbackDesc:
 				'تعذر تحميل WebGL أو خرائط الخلفية حالياً. يمكنك متابعة تصفح المحطات والحافلات وأوقات الوصول أدناه.',
 			fitRoute: 'ملاءمة المسار',
-			zoomStopsHint: 'قرّب الخريطة لإظهار جميع المحطات'
+			zoomStopsHint: 'قرّب الخريطة لإظهار جميع المحطات',
+			tileOfflineNote: 'تعذر تحميل خلفية الخريطة — يتم عرض طبقة المسار'
+		},
+		intercity: {
+			title: 'رحلات بين المدن',
+			subtitle: 'ابحث عن مسارات تجريبية بين المدن الجزائرية واختر محطة الركوب المناسبة.',
+			fromLabel: 'من مدينة',
+			toLabel: 'إلى مدينة',
+			selectCityPlaceholder: 'اختر المدينة...',
+			searchCityPlaceholder: 'ابحث عن المدينة أو الولاية...',
+			swapCities: 'تبديل المدينتين',
+			sameCityError: 'يجب أن تختلف مدينة الانطلاق عن مدينة الوصول.',
+			selectBothHint: 'اختر مدينة الانطلاق والوصول لعرض الرحلات التجريبية المتاحة.',
+			noTripsTitle: 'لا توجد رحلات مطابقة حالياً',
+			noTripsDesc:
+				'جرّب الجزائر الوسطى ← بجاية الوسطى، أو الجزائر الوسطى ← وهران الوسطى، أو قسنطينة الوسطى ← بجاية الوسطى.',
+			matchingTrips: 'الرحلات التجريبية المطابقة',
+			seatsAvailable: 'مقعداً متاحاً',
+			intermediateStops: 'محطات وسيطة',
+			departure: 'الانطلاق',
+			plannedArrival: 'الوصول المخطط',
+			backToSearch: 'العودة للبحث',
+			plannedVsSimulatedNote:
+				'الأوقات المخططة بيانات تجريبية ثابتة؛ التقديرات الحية تعكس التقدم المحاكى محلياً.',
+			plannedTimeLabel: 'المخطط',
+			simulatedEtaLabel: 'الوصول المحاكى',
+			chooseBoardingStop: 'اختر محطة الركوب (نقطة البداية أو محطة وسيطة)',
+			boardingStopLabel: 'محطة الركوب',
+			waitHereButton: 'سأنتظر هنا',
+			waitingConfirmedTitle: 'تم تسجيل نية الانتظار محلياً',
+			waitingConfirmedDesc:
+				'حالة عرض تجريبية فقط — لا تمثل تذكرة أو حجزاً أو إشعاراً لشركة نقل حقيقية.',
+			clearIntent: 'إلغاء النية',
+			destinationOnlyHint: 'الوجهة النهائية (نزول فقط)'
 		},
 		profile: {
 			title: 'الحساب والإعدادات',
