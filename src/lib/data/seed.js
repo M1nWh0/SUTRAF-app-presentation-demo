@@ -1,3 +1,4 @@
+import { createAlgeriaLocations } from '#lib/data/algeria-locations.js';
 import { createLineString } from '#lib/domain/models.js';
 import { interpolatePointAlongLine } from '#lib/domain/geometry.js';
 
@@ -11,104 +12,7 @@ const SEED_UPDATED_AT = '2026-11-30T08:00:00.000Z';
 
 /** @returns {import('#lib/domain/models.js').TransportDataset} */
 export function createSeedDataset() {
-	/** @type {import('#lib/domain/models.js').Wilaya[]} */
-	const wilayas = [
-		{ id: 'wilaya-16', code: '16', nameEn: 'Algiers', nameAr: 'الجزائر' },
-		{ id: 'wilaya-31', code: '31', nameEn: 'Oran', nameAr: 'وهران' },
-		{ id: 'wilaya-25', code: '25', nameEn: 'Constantine', nameAr: 'قسنطينة' },
-		{ id: 'wilaya-06', code: '06', nameEn: 'Béjaïa', nameAr: 'بجاية' },
-		{ id: 'wilaya-10', code: '10', nameEn: 'Bouira', nameAr: 'البويرة' },
-		{ id: 'wilaya-02', code: '02', nameEn: 'Chlef', nameAr: 'الشلف' },
-		{ id: 'wilaya-19', code: '19', nameEn: 'Sétif', nameAr: 'سطيف' }
-	];
-
-	/** @type {import('#lib/domain/models.js').City[]} */
-	const cities = [
-		{
-			id: 'city-algiers-centre',
-			wilayaId: 'wilaya-16',
-			nameEn: 'Algiers Centre',
-			nameAr: 'الجزائر الوسطى',
-			coordinates: [3.0588, 36.7538]
-		},
-		{
-			id: 'city-bab-ezzouar',
-			wilayaId: 'wilaya-16',
-			nameEn: 'Bab Ezzouar',
-			nameAr: 'باب الزوار',
-			coordinates: [3.1829, 36.7262]
-		},
-		{
-			id: 'city-cheraga',
-			wilayaId: 'wilaya-16',
-			nameEn: 'Cheraga',
-			nameAr: 'الشراقة',
-			coordinates: [2.9592, 36.7678]
-		},
-		{
-			id: 'city-oran-centre',
-			wilayaId: 'wilaya-31',
-			nameEn: 'Oran Centre',
-			nameAr: 'وهران الوسطى',
-			coordinates: [-0.6331, 35.6971]
-		},
-		{
-			id: 'city-bir-el-djir',
-			wilayaId: 'wilaya-31',
-			nameEn: 'Bir El Djir',
-			nameAr: 'بئر الجير',
-			coordinates: [-0.545, 35.72]
-		},
-		{
-			id: 'city-constantine-centre',
-			wilayaId: 'wilaya-25',
-			nameEn: 'Constantine Centre',
-			nameAr: 'قسنطينة الوسطى',
-			coordinates: [6.6147, 36.365]
-		},
-		{
-			id: 'city-ali-mendjeli',
-			wilayaId: 'wilaya-25',
-			nameEn: 'Ali Mendjeli',
-			nameAr: 'علي منجلي',
-			coordinates: [6.5714, 36.2464]
-		},
-		{
-			id: 'city-bejaia-centre',
-			wilayaId: 'wilaya-06',
-			nameEn: 'Béjaïa Centre',
-			nameAr: 'بجاية الوسطى',
-			coordinates: [5.0556, 36.7515]
-		},
-		{
-			id: 'city-akbou',
-			wilayaId: 'wilaya-06',
-			nameEn: 'Akbou',
-			nameAr: 'أقبو',
-			coordinates: [4.5349, 36.4575]
-		},
-		{
-			id: 'city-bouira',
-			wilayaId: 'wilaya-10',
-			nameEn: 'Bouira',
-			nameAr: 'البويرة',
-			coordinates: [3.902, 36.3749]
-		},
-		{
-			id: 'city-chlef',
-			wilayaId: 'wilaya-02',
-			nameEn: 'Chlef',
-			nameAr: 'الشلف',
-			coordinates: [1.3345, 36.1652]
-		},
-		{
-			id: 'city-setif',
-			wilayaId: 'wilaya-19',
-			nameEn: 'Sétif',
-			nameAr: 'سطيف',
-			coordinates: [5.4137, 36.1911]
-		}
-	];
+	const { wilayas, cities } = createAlgeriaLocations();
 
 	/** @type {import('#lib/domain/models.js').Stop[]} */
 	const stops = [
