@@ -1,4 +1,5 @@
 import { createSeedDataset } from '#lib/data/seed.js';
+import { migrateTransportDataset } from '#lib/repositories/migration.js';
 
 export const DATASET_STORAGE_KEY = 'sutraf.dataset.v1';
 
@@ -34,13 +35,17 @@ export function cloneDataset(value) {
  * @returns {import('#lib/domain/models.js').TransportDataset}
  */
 export function loadDataset(customStorage = null) {
-	const seed = createSeedDataset();
+	const nowMs = Date.now();
+	const seed = createSeedDataset(nowMs);
 	const storage = resolveStorage(customStorage);
 	if (!storage) return seed;
 
 	try {
 		const raw = storage.getItem(DATASET_STORAGE_KEY);
-		if (!raw) return seed;
+		if (!raw) {
+			saveDataset(seed, storage);
+			return seed;
+		}
 		const parsed = JSON.parse(raw);
 		if (
 			!parsed ||
@@ -52,11 +57,7 @@ export function loadDataset(customStorage = null) {
 		) {
 			return seed;
 		}
-		return {
-			...seed,
-			...parsed,
-			passengerIntents: Array.isArray(parsed.passengerIntents) ? parsed.passengerIntents : []
-		};
+		return migrateTransportDataset(parsed, seed, nowMs);
 	} catch {
 		return seed;
 	}

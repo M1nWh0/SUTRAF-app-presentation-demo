@@ -138,6 +138,10 @@ export const VALID_TRIP_TRANSITIONS = /** @type {Record<string, string[]>} */ ({
  *   stopTimes: StopTime[],
  *   availableSeats: number,
  *   status: TripStatus,
+ *   speedKmh: number,
+ *   startedAt: string | null,
+ *   elapsedBeforeCurrentRunMs: number,
+ *   updatedAt: string,
  *   isSampleDemo?: boolean
  * }} Trip
  *

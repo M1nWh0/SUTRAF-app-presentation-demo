@@ -1,7 +1,13 @@
 import { createAlgeriaLocations } from '#lib/data/algeria-locations.js';
 import { PRECOMPUTED_OSRM_ROUTES } from '#lib/data/precomputed-osrm-routes.js';
 import { createLineString } from '#lib/domain/models.js';
-import { interpolatePointAlongLine } from '#lib/domain/geometry.js';
+import { measurePolyline } from '#lib/domain/geometry.js';
+import {
+	computeTripLiveSnapshot,
+	DEFAULT_INTERCITY_SPEED_KMH,
+	DEFAULT_URBAN_SPEED_KMH,
+	seedTimestampsFromProgress
+} from '#lib/domain/simulation.js';
 
 /**
  * Resolve seed route geometry from precomputed OSRM output or explicit schematic fallback.
@@ -34,10 +40,11 @@ function resolveRouteGeometry(routeId, fallbackCoords) {
  * Coordinates are [longitude, latitude] in GeoJSON order.
  */
 
-const SEED_UPDATED_AT = '2026-11-30T08:00:00.000Z';
-
-/** @returns {import('#lib/domain/models.js').TransportDataset} */
-export function createSeedDataset() {
+/**
+ * @param {number} [nowMs]
+ * @returns {import('#lib/domain/models.js').TransportDataset}
+ */
+export function createSeedDataset(nowMs = Date.now()) {
 	const { wilayas, cities } = createAlgeriaLocations();
 
 	/** @type {import('#lib/domain/models.js').Stop[]} */
@@ -755,11 +762,10 @@ export function createSeedDataset() {
 		}
 	];
 
-	/** @type {import('#lib/domain/models.js').Trip[]} */
-	const trips = [
+	const seedTripFixtures = [
 		{
 			id: 'trip-u-s1-a',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-alg-s1',
 			busId: 'bus-101',
 			driverId: 'drv-1',
@@ -773,12 +779,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-alg-kharrouba', plannedArrival: '08:33', plannedDeparture: '08:33' }
 			],
 			availableSeats: 16,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.18,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-s1-b',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-alg-s1',
 			busId: 'bus-102',
 			driverId: 'drv-2',
@@ -792,12 +799,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-alg-kharrouba', plannedArrival: '08:53', plannedDeparture: '08:53' }
 			],
 			availableSeats: 27,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.56,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-s2-a',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-alg-s2',
 			busId: 'bus-104',
 			driverId: 'drv-2',
@@ -810,12 +818,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-alg-ben-aknoun', plannedArrival: '08:44', plannedDeparture: '08:44' }
 			],
 			availableSeats: 21,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.24,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-o1-a',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-orn-o1',
 			busId: 'bus-201',
 			driverId: 'drv-3',
@@ -827,12 +836,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-orn-bahia', plannedArrival: '08:30', plannedDeparture: '08:30' }
 			],
 			availableSeats: 24,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.3,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-ic-alg-bej-1',
-			routeType: 'intercity',
+			routeType: /** @type {const} */ ('intercity'),
 			routeId: 'ic-alg-bejaia',
 			busId: 'bus-301',
 			driverId: 'drv-1',
@@ -845,12 +855,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-ic-bejaia', plannedArrival: '12:30', plannedDeparture: '12:30' }
 			],
 			availableSeats: 19,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.28,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-ic-alg-bej-2',
-			routeType: 'intercity',
+			routeType: /** @type {const} */ ('intercity'),
 			routeId: 'ic-alg-bejaia',
 			busId: 'bus-302',
 			driverId: 'drv-4',
@@ -863,12 +874,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-ic-bejaia', plannedArrival: '18:00', plannedDeparture: '18:00' }
 			],
 			availableSeats: 34,
-			status: 'Scheduled',
+			status: /** @type {const} */ ('Scheduled'),
+			initialProgress: 0,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-ic-alg-orn-1',
-			routeType: 'intercity',
+			routeType: /** @type {const} */ ('intercity'),
 			routeId: 'ic-alg-oran',
 			busId: 'bus-301',
 			driverId: 'drv-3',
@@ -880,12 +892,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-orn-bahia', plannedArrival: '15:30', plannedDeparture: '15:30' }
 			],
 			availableSeats: 28,
-			status: 'Scheduled',
+			status: /** @type {const} */ ('Scheduled'),
+			initialProgress: 0,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-ic-cst-bej-1',
-			routeType: 'intercity',
+			routeType: /** @type {const} */ ('intercity'),
 			routeId: 'ic-cst-bejaia',
 			busId: 'bus-302',
 			driverId: 'drv-4',
@@ -897,12 +910,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-ic-bejaia', plannedArrival: '14:45', plannedDeparture: '14:45' }
 			],
 			availableSeats: 31,
-			status: 'Paused',
+			status: /** @type {const} */ ('Paused'),
+			initialProgress: 0.28,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-cst-1',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-cst-c1',
 			busId: 'bus-204',
 			driverId: 'drv-4',
@@ -914,12 +928,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-cst-zouaghi', plannedArrival: '08:52', plannedDeparture: '08:52' }
 			],
 			availableSeats: 22,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.22,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-bja-1',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-bja-b1',
 			busId: 'bus-202',
 			driverId: 'drv-2',
@@ -931,12 +946,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-bja-gueydon', plannedArrival: '08:44', plannedDeparture: '08:44' }
 			],
 			availableSeats: 26,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.2,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-u-glm-1',
-			routeType: 'urban',
+			routeType: /** @type {const} */ ('urban'),
 			routeId: 'line-glm-g1',
 			busId: 'bus-203',
 			driverId: 'drv-4',
@@ -948,12 +964,13 @@ export function createSeedDataset() {
 				{ stopId: 'stop-glm-gare', plannedArrival: '08:55', plannedDeparture: '08:55' }
 			],
 			availableSeats: 24,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.26,
 			isSampleDemo: true
 		},
 		{
 			id: 'trip-ic-cst-glm-1',
-			routeType: 'intercity',
+			routeType: /** @type {const} */ ('intercity'),
 			routeId: 'ic-cst-guelma',
 			busId: 'bus-302',
 			driverId: 'drv-4',
@@ -965,110 +982,60 @@ export function createSeedDataset() {
 				{ stopId: 'stop-glm-gare', plannedArrival: '11:15', plannedDeparture: '11:15' }
 			],
 			availableSeats: 29,
-			status: 'Running',
+			status: /** @type {const} */ ('Running'),
+			initialProgress: 0.24,
 			isSampleDemo: true
 		}
 	];
 
+	const stopMap = new Map(stops.map((s) => [s.id, s]));
+	const urbanMap = new Map(urbanLines.map((l) => [l.id, l]));
+	const intercityMap = new Map(intercityRoutes.map((r) => [r.id, r]));
+	const seedIsoNow = new Date(nowMs).toISOString();
+
+	/** @type {import('#lib/domain/models.js').Trip[]} */
+	const trips = seedTripFixtures.map(({ initialProgress, ...base }) => {
+		const route =
+			base.routeType === 'urban' ? urbanMap.get(base.routeId) : intercityMap.get(base.routeId);
+		const coords = route?.geometry.coordinates ?? [];
+		const { totalKm } = measurePolyline(coords);
+		const speedKmh =
+			base.routeType === 'intercity' ? DEFAULT_INTERCITY_SPEED_KMH : DEFAULT_URBAN_SPEED_KMH;
+		const sim = seedTimestampsFromProgress({
+			status: base.status,
+			speedKmh,
+			totalKm,
+			progress: initialProgress,
+			nowMs
+		});
+		return {
+			...base,
+			...sim
+		};
+	});
+
 	/** @type {import('#lib/domain/models.js').VehiclePosition[]} */
-	const vehiclePositions = [
-		{
-			tripId: 'trip-u-s1-a',
-			coordinates: interpolatePointAlongLine(s1Resolved.geometry.coordinates, 0.36),
-			progress: 0.36,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
+	const vehiclePositions = trips.map((trip) => {
+		const route =
+			trip.routeType === 'urban' ? urbanMap.get(trip.routeId) : intercityMap.get(trip.routeId);
+		const orderedStops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+			(route?.stopIds ?? []).map((id) => stopMap.get(id)).filter(Boolean)
+		);
+		const snap = computeTripLiveSnapshot(
+			trip,
+			route?.geometry.coordinates ?? [],
+			orderedStops,
+			nowMs
+		);
+		return {
+			tripId: trip.id,
+			coordinates: snap.coordinates,
+			progress: snap.progress,
+			currentStopIndex: snap.currentStopIndex,
+			updatedAt: seedIsoNow,
 			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-s1-b',
-			coordinates: interpolatePointAlongLine(s1Resolved.geometry.coordinates, 0.72),
-			progress: 0.72,
-			currentStopIndex: 3,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-s2-a',
-			coordinates: interpolatePointAlongLine(s2Resolved.geometry.coordinates, 0.45),
-			progress: 0.45,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-o1-a',
-			coordinates: interpolatePointAlongLine(o1Resolved.geometry.coordinates, 0.5),
-			progress: 0.5,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-ic-alg-bej-1',
-			coordinates: interpolatePointAlongLine(icAlgBejResolved.geometry.coordinates, 0.4),
-			progress: 0.4,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-ic-alg-bej-2',
-			coordinates: icAlgBejResolved.geometry.coordinates[0],
-			progress: 0,
-			currentStopIndex: 0,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-ic-alg-orn-1',
-			coordinates: icAlgOrnResolved.geometry.coordinates[0],
-			progress: 0,
-			currentStopIndex: 0,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-ic-cst-bej-1',
-			coordinates: interpolatePointAlongLine(icCstBejResolved.geometry.coordinates, 0.28),
-			progress: 0.28,
-			currentStopIndex: 0,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-cst-1',
-			coordinates: interpolatePointAlongLine(c1Resolved.geometry.coordinates, 0.42),
-			progress: 0.42,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-bja-1',
-			coordinates: interpolatePointAlongLine(bjaB1Resolved.geometry.coordinates, 0.35),
-			progress: 0.35,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-u-glm-1',
-			coordinates: interpolatePointAlongLine(glmG1Resolved.geometry.coordinates, 0.55),
-			progress: 0.55,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		},
-		{
-			tripId: 'trip-ic-cst-glm-1',
-			coordinates: interpolatePointAlongLine(icCstGlmResolved.geometry.coordinates, 0.38),
-			progress: 0.38,
-			currentStopIndex: 1,
-			updatedAt: SEED_UPDATED_AT,
-			isSimulated: true
-		}
-	];
+		};
+	});
 
 	return {
 		version: 1,

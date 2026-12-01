@@ -49,20 +49,37 @@ describe('transportService + local persistence', () => {
 		expect(reloaded.getDataset().buses.some((b) => b.id === 'bus-custom')).toBe(false);
 	});
 
-	it('updates trip progress and status consistently and blocks invalid transitions', () => {
+	it('manages timestamp-based simulation lifecycle, speed edits, and invalid transitions', () => {
 		const storage = createMemoryStorage();
 		const service = createTransportService(createTransportRepository(storage));
+		const t0 = Date.parse('2026-12-01T10:00:00.000Z');
 
-		service.transitionTripStatus('trip-ic-alg-bej-2', 'Running');
-		service.setTripProgress('trip-ic-alg-bej-2', 0.5);
+		service.transitionTripStatus('trip-ic-alg-bej-2', 'Running', t0);
+		service.setTripSpeed('trip-ic-alg-bej-2', 90, t0 + 600_000);
 
-		const ds = service.getDataset();
-		const trip = ds.trips.find((t) => t.id === 'trip-ic-alg-bej-2');
-		const pos = ds.vehiclePositions.find((p) => p.tripId === 'trip-ic-alg-bej-2');
+		let ds = service.getDataset();
+		let trip = ds.trips.find((t) => t.id === 'trip-ic-alg-bej-2');
 		expect(trip?.status).toBe('Running');
-		expect(pos?.progress).toBe(0.5);
+		expect(trip?.speedKmh).toBe(90);
 
+		// Raw transition from Running -> Scheduled stays blocked by strict lifecycle rules
 		expect(() => service.transitionTripStatus('trip-ic-alg-bej-2', 'Scheduled')).toThrow();
+
+		// Pause preserves accumulated elapsed driving ms, and reset returns cleanly to Scheduled
+		service.transitionTripStatus('trip-ic-alg-bej-2', 'Paused', t0 + 1_200_000);
+		ds = service.getDataset();
+		trip = ds.trips.find((t) => t.id === 'trip-ic-alg-bej-2');
+		expect(trip?.status).toBe('Paused');
+		expect(trip?.startedAt).toBeNull();
+		expect(trip?.elapsedBeforeCurrentRunMs).toBeGreaterThan(0);
+
+		service.resetTripSimulation('trip-ic-alg-bej-2', t0 + 1_500_000);
+		ds = service.getDataset();
+		trip = ds.trips.find((t) => t.id === 'trip-ic-alg-bej-2');
+		const pos = ds.vehiclePositions.find((p) => p.tripId === 'trip-ic-alg-bej-2');
+		expect(trip?.status).toBe('Scheduled');
+		expect(trip?.elapsedBeforeCurrentRunMs).toBe(0);
+		expect(pos?.progress).toBe(0);
 	});
 
 	it('supports intercity search, passenger intent, and protects referenced stops from deletion', () => {

@@ -10,11 +10,17 @@ const browser = typeof window !== 'undefined';
 class TransportStore {
 	/** @type {import('#lib/domain/models.js').TransportDataset} */
 	dataset = $state(transportService.getDataset());
+	/** @type {number} */
+	nowMs = $state(Date.now());
 	/** @type {boolean} */
 	listening = false;
+	#liveClockSubscribers = 0;
+	/** @type {ReturnType<typeof setInterval> | null} */
+	#liveClockInterval = null;
 
 	refresh() {
 		this.dataset = transportService.getDataset();
+		this.nowMs = Date.now();
 	}
 
 	initBrowserSync() {
@@ -29,8 +35,36 @@ class TransportStore {
 		});
 	}
 
+	/**
+	 * Start a lightweight in-memory clock ticker (never writes to localStorage).
+	 * Multiple components share one active interval via reference counting.
+	 * @param {number} [intervalMs]
+	 * @returns {() => void}
+	 */
+	startLiveClock(intervalMs = 1000) {
+		if (!browser) return () => {};
+		this.#liveClockSubscribers++;
+		this.nowMs = Date.now();
+		if (!this.#liveClockInterval) {
+			this.#liveClockInterval = setInterval(() => {
+				if (typeof document !== 'undefined' && document.hidden) return;
+				if (this.dataset.trips.some((tr) => tr.status === 'Running')) {
+					this.nowMs = Date.now();
+				}
+			}, intervalMs);
+		}
+		return () => {
+			this.#liveClockSubscribers = Math.max(0, this.#liveClockSubscribers - 1);
+			if (this.#liveClockSubscribers === 0 && this.#liveClockInterval) {
+				clearInterval(this.#liveClockInterval);
+				this.#liveClockInterval = null;
+			}
+		};
+	}
+
 	resetToSeed() {
 		this.dataset = transportService.resetToSeed();
+		this.nowMs = Date.now();
 	}
 
 	/**
@@ -52,19 +86,22 @@ class TransportStore {
 	 */
 	transitionTripStatus(tripId, nextStatus) {
 		this.dataset = transportService.transitionTripStatus(tripId, nextStatus);
+		this.nowMs = Date.now();
+	}
+
+	/** @param {string} tripId */
+	resetTripSimulation(tripId) {
+		this.dataset = transportService.resetTripSimulation(tripId);
+		this.nowMs = Date.now();
 	}
 
 	/**
 	 * @param {string} tripId
-	 * @param {number} progress
+	 * @param {number} speedKmh
 	 */
-	setTripProgress(tripId, progress) {
-		this.dataset = transportService.setTripProgress(tripId, progress);
-	}
-
-	/** @param {number} [step] */
-	tickRunningSimulations(step = 0.05) {
-		this.dataset = transportService.tickRunningSimulations(step);
+	setTripSpeed(tripId, speedKmh) {
+		this.dataset = transportService.setTripSpeed(tripId, speedKmh);
+		this.nowMs = Date.now();
 	}
 
 	/** @param {Parameters<typeof transportService.saveStop>[0]} input */

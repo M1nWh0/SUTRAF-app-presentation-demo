@@ -259,6 +259,26 @@ export function validateTransportDataset(dataset) {
 		if (!TRIP_STATUSES.includes(trip.status)) {
 			errors.push(`Trip ${trip.id} has invalid status ${trip.status}.`);
 		}
+		if (
+			typeof trip.speedKmh !== 'number' ||
+			!Number.isFinite(trip.speedKmh) ||
+			trip.speedKmh <= 0
+		) {
+			errors.push(`Trip ${trip.id} must have a positive speedKmh.`);
+		}
+		if (
+			typeof trip.elapsedBeforeCurrentRunMs !== 'number' ||
+			!Number.isFinite(trip.elapsedBeforeCurrentRunMs) ||
+			trip.elapsedBeforeCurrentRunMs < 0
+		) {
+			errors.push(`Trip ${trip.id} must have non-negative elapsedBeforeCurrentRunMs.`);
+		}
+		if (
+			trip.status === 'Running' &&
+			(!trip.startedAt || Number.isNaN(Date.parse(trip.startedAt)))
+		) {
+			errors.push(`Running trip ${trip.id} must have a valid startedAt ISO timestamp.`);
+		}
 		if (route) {
 			const routeStopSet = new Set(route.stopIds);
 			for (const st of trip.stopTimes ?? []) {

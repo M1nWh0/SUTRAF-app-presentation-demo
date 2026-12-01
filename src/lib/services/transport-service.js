@@ -1,9 +1,15 @@
 import { createLineString, generateEntityId } from '#lib/domain/models.js';
+import { haversineKm, measurePolyline } from '#lib/domain/geometry.js';
 import {
-	estimateStopArrivals,
-	haversineKm,
-	interpolatePointAlongLine
-} from '#lib/domain/geometry.js';
+	buildCompletedSimulationState,
+	buildPausedSimulationState,
+	buildResetSimulationState,
+	buildRunningSimulationState,
+	buildUpdatedSpeedState,
+	computeTripLiveSnapshot,
+	getDefaultSpeedKmh,
+	normalizeSpeedKmh
+} from '#lib/domain/simulation.js';
 import {
 	canTransitionTripStatus,
 	validateBus,
@@ -80,10 +86,11 @@ export function createTransportService(repo = createTransportRepository()) {
 		},
 
 		/**
-		 * Get detailed urban line info including ordered stops, active trips, positions, and ETAs.
+		 * Get detailed urban line info including ordered stops, active trips, live snapshots, and ETAs.
 		 * @param {string} lineId
+		 * @param {number} [nowMs]
 		 */
-		getUrbanLineDetails(lineId) {
+		getUrbanLineDetails(lineId, nowMs = Date.now()) {
 			const ds = repo.getAll();
 			const line = ds.urbanLines.find((l) => l.id === lineId) ?? null;
 			if (!line) return null;
@@ -92,18 +99,29 @@ export function createTransportService(repo = createTransportRepository()) {
 			const driverMap = new Map(ds.drivers.map((d) => [d.id, d]));
 			const posMap = new Map(ds.vehiclePositions.map((p) => [p.tripId, p]));
 
-			const stops = line.stopIds.map((id) => stopMap.get(id)).filter(Boolean);
+			const stops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+				line.stopIds.map((id) => stopMap.get(id)).filter(Boolean)
+			);
 			const trips = ds.trips
 				.filter((t) => t.routeType === 'urban' && t.routeId === line.id)
 				.map((trip) => {
-					const position = posMap.get(trip.id) ?? null;
-					const progress = position?.progress ?? 0;
+					const snapshot = computeTripLiveSnapshot(trip, line.geometry.coordinates, stops, nowMs);
+					const basePos = posMap.get(trip.id) ?? null;
+					const position = basePos
+						? {
+								...basePos,
+								coordinates: snapshot.coordinates,
+								progress: snapshot.progress,
+								currentStopIndex: snapshot.currentStopIndex
+							}
+						: null;
 					return {
 						trip,
 						bus: busMap.get(trip.busId) ?? null,
 						driver: driverMap.get(trip.driverId) ?? null,
 						position,
-						stopEtas: estimateStopArrivals(line.stopIds, progress, 32)
+						snapshot,
+						stopEtas: snapshot.stopArrivals
 					};
 				});
 
@@ -180,11 +198,12 @@ export function createTransportService(repo = createTransportRepository()) {
 		},
 
 		/**
-		 * Transition a trip's status (validating allowed transitions).
+		 * Transition a trip's status (validating allowed lifecycle transitions) using timestamps.
 		 * @param {string} tripId
 		 * @param {import('#lib/domain/models.js').TripStatus} nextStatus
+		 * @param {number} [nowMs]
 		 */
-		transitionTripStatus(tripId, nextStatus) {
+		transitionTripStatus(tripId, nextStatus, nowMs = Date.now()) {
 			const ds = repo.getAll();
 			const existing = ds.trips.find((t) => t.id === tripId);
 			if (!existing) throw new Error(`Trip ${tripId} not found.`);
@@ -195,106 +214,107 @@ export function createTransportService(repo = createTransportRepository()) {
 			return repo.update((draft) => {
 				const trip = draft.trips.find((t) => t.id === tripId);
 				if (!trip) return;
-				trip.status = nextStatus;
 
 				const routeInfo = getRouteGeometryAndStops(draft, trip.routeType, trip.routeId);
-				if (!routeInfo) return;
+				const coords = routeInfo?.coords ?? [];
+				const { totalKm } = measurePolyline(coords);
 
-				let pos = draft.vehiclePositions.find((p) => p.tripId === tripId);
-				if (!pos) {
-					pos = {
-						tripId,
-						coordinates: routeInfo.coords[0],
-						progress: 0,
-						currentStopIndex: 0,
-						updatedAt: new Date().toISOString(),
-						isSimulated: true
-					};
-					draft.vehiclePositions.push(pos);
-				}
-
-				if (nextStatus === 'Scheduled') {
-					pos.progress = 0;
-					pos.currentStopIndex = 0;
-					pos.coordinates = routeInfo.coords[0];
+				/** @type {Pick<import('#lib/domain/models.js').Trip, 'status' | 'speedKmh' | 'startedAt' | 'elapsedBeforeCurrentRunMs' | 'updatedAt'>} */
+				let sim;
+				if (nextStatus === 'Running') {
+					sim = buildRunningSimulationState(trip, nowMs);
+				} else if (nextStatus === 'Paused') {
+					sim = buildPausedSimulationState(trip, nowMs, totalKm);
 				} else if (nextStatus === 'Completed') {
-					pos.progress = 1;
-					pos.currentStopIndex = Math.max(0, routeInfo.stopIds.length - 1);
-					pos.coordinates = routeInfo.coords[routeInfo.coords.length - 1];
+					sim = buildCompletedSimulationState(trip, nowMs, totalKm);
+				} else {
+					sim = { ...buildResetSimulationState(trip, nowMs), status: nextStatus };
 				}
-				pos.updatedAt = new Date().toISOString();
+				Object.assign(trip, sim);
+
+				if (!routeInfo) return;
+				const stopMap = new Map(draft.stops.map((s) => [s.id, s]));
+				const orderedStops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+					routeInfo.stopIds.map((id) => stopMap.get(id)).filter(Boolean)
+				);
+				const snap = computeTripLiveSnapshot(trip, coords, orderedStops, nowMs);
+
+				const nextPos = {
+					tripId,
+					coordinates: snap.coordinates,
+					progress: snap.progress,
+					currentStopIndex: snap.currentStopIndex,
+					updatedAt: sim.updatedAt,
+					isSimulated: /** @type {const} */ (true)
+				};
+				const posIdx = draft.vehiclePositions.findIndex((p) => p.tripId === tripId);
+				if (posIdx >= 0) draft.vehiclePositions[posIdx] = nextPos;
+				else draft.vehiclePositions.push(nextPos);
 			});
 		},
 
 		/**
-		 * Set or advance simulated progress [0..1] for a trip.
+		 * Reset a trip simulation back to Scheduled at the origin stop.
 		 * @param {string} tripId
-		 * @param {number} progress
+		 * @param {number} [nowMs]
 		 */
-		setTripProgress(tripId, progress) {
-			const clamped = Math.max(0, Math.min(1, Number(progress)));
+		resetTripSimulation(tripId, nowMs = Date.now()) {
 			return repo.update((draft) => {
 				const trip = draft.trips.find((t) => t.id === tripId);
 				if (!trip) throw new Error(`Trip ${tripId} not found.`);
 				const routeInfo = getRouteGeometryAndStops(draft, trip.routeType, trip.routeId);
-				if (!routeInfo) throw new Error(`Route ${trip.routeId} not found.`);
+				const sim = buildResetSimulationState(trip, nowMs);
+				Object.assign(trip, sim);
 
-				const coords = interpolatePointAlongLine(routeInfo.coords, clamped);
-				const stopCount = routeInfo.stopIds.length;
-				const currentStopIndex =
-					stopCount > 1 ? Math.min(stopCount - 1, Math.floor(clamped * (stopCount - 1))) : 0;
-
-				const existingPos = draft.vehiclePositions.find((p) => p.tripId === tripId);
+				if (!routeInfo) return;
 				const nextPos = {
 					tripId,
-					coordinates: coords,
-					progress: Number(clamped.toFixed(3)),
-					currentStopIndex,
-					updatedAt: new Date().toISOString(),
+					coordinates: routeInfo.coords[0],
+					progress: 0,
+					currentStopIndex: 0,
+					updatedAt: sim.updatedAt,
 					isSimulated: /** @type {const} */ (true)
 				};
-				if (existingPos) {
-					Object.assign(existingPos, nextPos);
-				} else {
-					draft.vehiclePositions.push(nextPos);
-				}
+				const posIdx = draft.vehiclePositions.findIndex((p) => p.tripId === tripId);
+				if (posIdx >= 0) draft.vehiclePositions[posIdx] = nextPos;
+				else draft.vehiclePositions.push(nextPos);
 			});
 		},
 
 		/**
-		 * Advance all currently Running trips by a small simulation delta (wrapping or completing).
-		 * @param {number} [step=0.05]
+		 * Adjust expected driving speed (km/h) without jumping or teleporting current position.
+		 * @param {string} tripId
+		 * @param {number} speedKmh
+		 * @param {number} [nowMs]
 		 */
-		tickRunningSimulations(step = 0.05) {
+		setTripSpeed(tripId, speedKmh, nowMs = Date.now()) {
 			return repo.update((draft) => {
-				for (const trip of draft.trips) {
-					if (trip.status !== 'Running') continue;
-					const routeInfo = getRouteGeometryAndStops(draft, trip.routeType, trip.routeId);
-					if (!routeInfo) continue;
+				const trip = draft.trips.find((t) => t.id === tripId);
+				if (!trip) throw new Error(`Trip ${tripId} not found.`);
+				const routeInfo = getRouteGeometryAndStops(draft, trip.routeType, trip.routeId);
+				const coords = routeInfo?.coords ?? [];
+				const { totalKm } = measurePolyline(coords);
 
-					let pos = draft.vehiclePositions.find((p) => p.tripId === trip.id);
-					if (!pos) {
-						pos = {
-							tripId: trip.id,
-							coordinates: routeInfo.coords[0],
-							progress: 0,
-							currentStopIndex: 0,
-							updatedAt: new Date().toISOString(),
-							isSimulated: true
-						};
-						draft.vehiclePositions.push(pos);
-					}
-					let nextProgress = pos.progress + step;
-					if (nextProgress > 1) {
-						nextProgress = trip.routeType === 'urban' ? 0.05 : 1;
-					}
-					pos.progress = Number(nextProgress.toFixed(3));
-					pos.coordinates = interpolatePointAlongLine(routeInfo.coords, pos.progress);
-					const stopCount = routeInfo.stopIds.length;
-					pos.currentStopIndex =
-						stopCount > 1 ? Math.min(stopCount - 1, Math.floor(pos.progress * (stopCount - 1))) : 0;
-					pos.updatedAt = new Date().toISOString();
-				}
+				const sim = buildUpdatedSpeedState(trip, speedKmh, nowMs, totalKm);
+				Object.assign(trip, sim);
+
+				if (!routeInfo) return;
+				const stopMap = new Map(draft.stops.map((s) => [s.id, s]));
+				const orderedStops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+					routeInfo.stopIds.map((id) => stopMap.get(id)).filter(Boolean)
+				);
+				const snap = computeTripLiveSnapshot(trip, coords, orderedStops, nowMs);
+				const nextPos = {
+					tripId,
+					coordinates: snap.coordinates,
+					progress: snap.progress,
+					currentStopIndex: snap.currentStopIndex,
+					updatedAt: sim.updatedAt,
+					isSimulated: /** @type {const} */ (true)
+				};
+				const posIdx = draft.vehiclePositions.findIndex((p) => p.tripId === tripId);
+				if (posIdx >= 0) draft.vehiclePositions[posIdx] = nextPos;
+				else draft.vehiclePositions.push(nextPos);
 			});
 		},
 
@@ -338,6 +358,8 @@ export function createTransportService(repo = createTransportRepository()) {
 				...input,
 				id: input.id || generateEntityId('line'),
 				geometry: createLineString(input.geometry.coordinates),
+				geometrySource: input.geometrySource || 'manual',
+				shapingPoints: Array.isArray(input.shapingPoints) ? input.shapingPoints : [],
 				isSampleDemo: true
 			};
 			const errors = validateUrbanLine(line);
@@ -375,6 +397,8 @@ export function createTransportService(repo = createTransportRepository()) {
 				...input,
 				id: input.id || generateEntityId('ic'),
 				geometry: createLineString(input.geometry.coordinates),
+				geometrySource: input.geometrySource || 'manual',
+				shapingPoints: Array.isArray(input.shapingPoints) ? input.shapingPoints : [],
 				isSampleDemo: true
 			};
 			const errors = validateIntercityRoute(route);
@@ -460,8 +484,17 @@ export function createTransportService(repo = createTransportRepository()) {
 			});
 		},
 
-		/** @param {Omit<import('#lib/domain/models.js').Trip, 'id'> & { id?: string }} input */
-		saveTrip(input) {
+		/**
+		 * @param {Omit<import('#lib/domain/models.js').Trip, 'id' | 'speedKmh' | 'startedAt' | 'elapsedBeforeCurrentRunMs' | 'updatedAt'> & {
+		 *   id?: string,
+		 *   speedKmh?: number,
+		 *   startedAt?: string | null,
+		 *   elapsedBeforeCurrentRunMs?: number,
+		 *   updatedAt?: string
+		 * }} input
+		 * @param {number} [nowMs]
+		 */
+		saveTrip(input, nowMs = Date.now()) {
 			const tripId = input.id || generateEntityId('trip');
 			return repo.update((draft) => {
 				const bus = draft.buses.find((b) => b.id === input.busId);
@@ -475,12 +508,63 @@ export function createTransportService(repo = createTransportRepository()) {
 					0,
 					Math.min(bus.capacity, Number(input.availableSeats ?? bus.capacity))
 				);
-				const nextTrip = {
+				const existing = draft.trips.find((t) => t.id === tripId) ?? null;
+				const { totalKm } = measurePolyline(routeInfo.coords);
+				const speedKmh = normalizeSpeedKmh(
+					input.speedKmh ?? existing?.speedKmh ?? getDefaultSpeedKmh(input.routeType),
+					input.routeType
+				);
+				const nextStatus = input.status;
+
+				/** @type {Pick<import('#lib/domain/models.js').Trip, 'status' | 'speedKmh' | 'startedAt' | 'elapsedBeforeCurrentRunMs' | 'updatedAt'>} */
+				let simState;
+				if (existing && existing.status === nextStatus && typeof existing.speedKmh === 'number') {
+					simState = buildUpdatedSpeedState(existing, speedKmh, nowMs, totalKm);
+				} else if (nextStatus === 'Running') {
+					simState = buildRunningSimulationState(
+						/** @type {import('#lib/domain/models.js').Trip} */ ({
+							...(existing ?? {}),
+							routeType: input.routeType,
+							speedKmh,
+							status: existing?.status === 'Paused' ? 'Paused' : 'Scheduled',
+							elapsedBeforeCurrentRunMs: existing?.elapsedBeforeCurrentRunMs ?? 0
+						}),
+						nowMs
+					);
+				} else if (nextStatus === 'Paused' && existing) {
+					simState = buildPausedSimulationState({ ...existing, speedKmh }, nowMs, totalKm);
+				} else if (nextStatus === 'Completed') {
+					simState = buildCompletedSimulationState(
+						/** @type {import('#lib/domain/models.js').Trip} */ ({
+							...(existing ?? {}),
+							routeType: input.routeType,
+							speedKmh,
+							elapsedBeforeCurrentRunMs: existing?.elapsedBeforeCurrentRunMs ?? 0
+						}),
+						nowMs,
+						totalKm
+					);
+				} else {
+					simState = {
+						...buildResetSimulationState(
+							/** @type {import('#lib/domain/models.js').Trip} */ ({
+								...(existing ?? {}),
+								routeType: input.routeType,
+								speedKmh
+							}),
+							nowMs
+						),
+						status: nextStatus
+					};
+				}
+
+				const nextTrip = /** @type {import('#lib/domain/models.js').Trip} */ ({
 					...input,
 					id: tripId,
 					availableSeats: seats,
+					...simState,
 					isSampleDemo: true
-				};
+				});
 
 				const idx = draft.trips.findIndex((t) => t.id === tripId);
 				if (idx >= 0) draft.trips[idx] = nextTrip;
@@ -491,16 +575,22 @@ export function createTransportService(repo = createTransportRepository()) {
 					d.assignedTripIds = draft.trips.filter((t) => t.driverId === d.id).map((t) => t.id);
 				}
 
-				if (!draft.vehiclePositions.some((p) => p.tripId === tripId)) {
-					draft.vehiclePositions.push({
-						tripId,
-						coordinates: routeInfo.coords[0],
-						progress: 0,
-						currentStopIndex: 0,
-						updatedAt: new Date().toISOString(),
-						isSimulated: true
-					});
-				}
+				const stopMap = new Map(draft.stops.map((s) => [s.id, s]));
+				const orderedStops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+					routeInfo.stopIds.map((id) => stopMap.get(id)).filter(Boolean)
+				);
+				const snap = computeTripLiveSnapshot(nextTrip, routeInfo.coords, orderedStops, nowMs);
+				const posIdx = draft.vehiclePositions.findIndex((p) => p.tripId === tripId);
+				const posRecord = {
+					tripId,
+					coordinates: snap.coordinates,
+					progress: snap.progress,
+					currentStopIndex: snap.currentStopIndex,
+					updatedAt: simState.updatedAt,
+					isSimulated: /** @type {const} */ (true)
+				};
+				if (posIdx >= 0) draft.vehiclePositions[posIdx] = posRecord;
+				else draft.vehiclePositions.push(posRecord);
 			});
 		},
 
