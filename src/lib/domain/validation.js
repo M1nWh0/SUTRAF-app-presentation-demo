@@ -1,5 +1,6 @@
 import {
 	BUS_STATUSES,
+	GEOMETRY_SOURCES,
 	LINE_STATUSES,
 	STOP_KINDS,
 	TRIP_STATUSES,
@@ -81,6 +82,15 @@ export function validateUrbanLine(line) {
 	) {
 		errors.push('UrbanLine geometry must be a valid GeoJSON LineString with at least 2 points.');
 	}
+	if (line?.geometrySource && !GEOMETRY_SOURCES.includes(line.geometrySource)) {
+		errors.push('Invalid geometrySource on UrbanLine.');
+	}
+	if (
+		Array.isArray(line?.shapingPoints) &&
+		!line.shapingPoints.every((pt) => isValidCoordinates(pt))
+	) {
+		errors.push('UrbanLine shapingPoints must contain valid [lng, lat] coordinates.');
+	}
 	return errors;
 }
 
@@ -111,6 +121,15 @@ export function validateIntercityRoute(route) {
 		!route.geometry.coordinates.every(isValidCoordinates)
 	) {
 		errors.push('Intercity route geometry must be a valid GeoJSON LineString.');
+	}
+	if (route?.geometrySource && !GEOMETRY_SOURCES.includes(route.geometrySource)) {
+		errors.push('Invalid geometrySource on IntercityRoute.');
+	}
+	if (
+		Array.isArray(route?.shapingPoints) &&
+		!route.shapingPoints.every((pt) => isValidCoordinates(pt))
+	) {
+		errors.push('Intercity route shapingPoints must contain valid [lng, lat] coordinates.');
 	}
 	return errors;
 }

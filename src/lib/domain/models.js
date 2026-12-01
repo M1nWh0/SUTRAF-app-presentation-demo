@@ -15,6 +15,7 @@ export const TRIP_STATUSES = /** @type {const} */ ([
 export const STOP_KINDS = /** @type {const} */ (['urban', 'intercity', 'hub']);
 
 export const LINE_STATUSES = /** @type {const} */ (['active', 'limited', 'inactive']);
+export const GEOMETRY_SOURCES = /** @type {const} */ (['osrm', 'manual', 'schematic']);
 
 export const BUS_STATUSES = /** @type {const} */ (['active', 'maintenance', 'idle']);
 
@@ -62,6 +63,8 @@ export const VALID_TRIP_TRANSITIONS = /** @type {Record<string, string[]>} */ ({
  *   coordinates: LngLat[]
  * }} GeoJsonLineString
  *
+ * @typedef {'osrm' | 'manual' | 'schematic'} GeometrySource
+ *
  * @typedef {{
  *   id: string,
  *   cityId: string,
@@ -78,6 +81,8 @@ export const VALID_TRIP_TRANSITIONS = /** @type {Record<string, string[]>} */ ({
  *   descriptionAr: string,
  *   stopIds: string[],
  *   geometry: GeoJsonLineString,
+ *   geometrySource?: GeometrySource,
+ *   shapingPoints?: LngLat[],
  *   status: 'active' | 'limited' | 'inactive',
  *   isSampleDemo?: boolean
  * }} UrbanLine
@@ -88,6 +93,8 @@ export const VALID_TRIP_TRANSITIONS = /** @type {Record<string, string[]>} */ ({
  *   destinationCityId: string,
  *   stopIds: string[],
  *   geometry: GeoJsonLineString,
+ *   geometrySource?: GeometrySource,
+ *   shapingPoints?: LngLat[],
  *   nameEn: string,
  *   nameAr: string,
  *   distanceKm: number,

@@ -1,6 +1,32 @@
 import { createAlgeriaLocations } from '#lib/data/algeria-locations.js';
+import { PRECOMPUTED_OSRM_ROUTES } from '#lib/data/precomputed-osrm-routes.js';
 import { createLineString } from '#lib/domain/models.js';
 import { interpolatePointAlongLine } from '#lib/domain/geometry.js';
+
+/**
+ * Resolve seed route geometry from precomputed OSRM output or explicit schematic fallback.
+ * @param {string} routeId
+ * @param {[number, number][]} fallbackCoords
+ */
+function resolveRouteGeometry(routeId, fallbackCoords) {
+	const precomputed = PRECOMPUTED_OSRM_ROUTES[routeId];
+	if (
+		precomputed &&
+		Array.isArray(precomputed.coordinates) &&
+		precomputed.coordinates.length >= 2
+	) {
+		return {
+			geometry: createLineString(precomputed.coordinates),
+			geometrySource: /** @type {const} */ ('osrm'),
+			osrmMeta: precomputed
+		};
+	}
+	return {
+		geometry: createLineString(fallbackCoords),
+		geometrySource: /** @type {const} */ ('schematic'),
+		osrmMeta: null
+	};
+}
 
 /**
  * Curated fictional/sample Algerian public-transport demonstration dataset.
@@ -183,6 +209,62 @@ export function createSeedDataset() {
 			coordinates: [6.602, 36.3195],
 			kind: 'urban'
 		},
+		// Béjaïa Urban Line BJ1
+		{
+			id: 'stop-bja-targa',
+			cityId: 'city-bejaia-centre',
+			wilayaId: 'wilaya-06',
+			nameEn: 'Targa Ouzemmour Campus',
+			nameAr: 'القطب الجامعي تارقة أوزمور',
+			coordinates: [5.0408, 36.7508],
+			kind: 'urban'
+		},
+		{
+			id: 'stop-bja-gueydon',
+			cityId: 'city-bejaia-centre',
+			wilayaId: 'wilaya-06',
+			nameEn: 'Place Gueydon Port',
+			nameAr: 'ساحة غيدون الميناء',
+			coordinates: [5.0836, 36.7525],
+			kind: 'urban'
+		},
+		// Guelma Urban Line G1 & Intercity Stop
+		{
+			id: 'stop-glm-univ',
+			cityId: 'city-guelma',
+			wilayaId: 'wilaya-24',
+			nameEn: 'Université 8 Mai 1945',
+			nameAr: 'جامعة 8 ماي 1945',
+			coordinates: [7.4178, 36.4539],
+			kind: 'urban'
+		},
+		{
+			id: 'stop-glm-centre',
+			cityId: 'city-guelma',
+			wilayaId: 'wilaya-24',
+			nameEn: 'Place 19 Mars Centre',
+			nameAr: 'ساحة 19 مارس',
+			coordinates: [7.4264, 36.4621],
+			kind: 'urban'
+		},
+		{
+			id: 'stop-glm-gare',
+			cityId: 'city-guelma',
+			wilayaId: 'wilaya-24',
+			nameEn: 'Guelma Gare Routière',
+			nameAr: 'المحطة البرية قالمة',
+			coordinates: [7.4347, 36.4714],
+			kind: 'hub'
+		},
+		{
+			id: 'stop-ic-oued-zenati',
+			cityId: 'city-oued-zenati',
+			wilayaId: 'wilaya-24',
+			nameEn: 'Oued Zenati Junction',
+			nameAr: 'محطة وادي الزناتي',
+			coordinates: [7.1636, 36.3164],
+			kind: 'intercity'
+		},
 		// Intercity hubs
 		{
 			id: 'stop-ic-chlef',
@@ -277,6 +359,26 @@ export function createSeedDataset() {
 		[6.602, 36.3195]
 	]);
 
+	const bjaB1Fallback = /** @type {[number, number][]} */ ([
+		[5.0408, 36.7508],
+		[5.0604, 36.7486],
+		[5.0836, 36.7525]
+	]);
+
+	const glmG1Fallback = /** @type {[number, number][]} */ ([
+		[7.4178, 36.4539],
+		[7.4264, 36.4621],
+		[7.4347, 36.4714]
+	]);
+
+	const s1Resolved = resolveRouteGeometry('line-alg-s1', s1Coords);
+	const s2Resolved = resolveRouteGeometry('line-alg-s2', s2Coords);
+	const b1Resolved = resolveRouteGeometry('line-bez-b1', b1Coords);
+	const o1Resolved = resolveRouteGeometry('line-orn-o1', o1Coords);
+	const c1Resolved = resolveRouteGeometry('line-cst-c1', c1Coords);
+	const bjaB1Resolved = resolveRouteGeometry('line-bja-b1', bjaB1Fallback);
+	const glmG1Resolved = resolveRouteGeometry('line-glm-g1', glmG1Fallback);
+
 	/** @type {import('#lib/domain/models.js').UrbanLine[]} */
 	const urbanLines = [
 		{
@@ -300,7 +402,9 @@ export function createSeedDataset() {
 				'stop-alg-hussein-dey',
 				'stop-alg-kharrouba'
 			],
-			geometry: createLineString(s1Coords),
+			geometry: s1Resolved.geometry,
+			geometrySource: s1Resolved.geometrySource,
+			shapingPoints: [],
 			status: 'active',
 			isSampleDemo: true
 		},
@@ -319,7 +423,9 @@ export function createSeedDataset() {
 			descriptionEn: 'Sample hillside urban line serving Telemly, El Biar, and university campus.',
 			descriptionAr: 'خط حضري تجريبي عبر تيليملي والأبيار نحو القطب الجامعي.',
 			stopIds: ['stop-alg-martyrs', 'stop-alg-telemly', 'stop-alg-el-biar', 'stop-alg-ben-aknoun'],
-			geometry: createLineString(s2Coords),
+			geometry: s2Resolved.geometry,
+			geometrySource: s2Resolved.geometrySource,
+			shapingPoints: [],
 			status: 'active',
 			isSampleDemo: true
 		},
@@ -338,7 +444,9 @@ export function createSeedDataset() {
 			descriptionEn: 'Sample campus connector across Bab Ezzouar.',
 			descriptionAr: 'خط ربط جامعي تجريبي في باب الزوار.',
 			stopIds: ['stop-bez-usthb', 'stop-bez-centre', 'stop-bez-rabia'],
-			geometry: createLineString(b1Coords),
+			geometry: b1Resolved.geometry,
+			geometrySource: b1Resolved.geometrySource,
+			shapingPoints: [],
 			status: 'active',
 			isSampleDemo: true
 		},
@@ -357,7 +465,12 @@ export function createSeedDataset() {
 			descriptionEn: 'Sample waterfront urban corridor in central Oran.',
 			descriptionAr: 'خط ساحلي تجريبي في وسط وهران.',
 			stopIds: ['stop-orn-1nov', 'stop-orn-front', 'stop-orn-bahia'],
-			geometry: createLineString(o1Coords),
+			geometry: o1Resolved.geometry,
+			geometrySource: o1Resolved.geometrySource,
+			shapingPoints: [
+				[-0.642, 35.7052],
+				[-0.6241, 35.7005]
+			],
 			status: 'active',
 			isSampleDemo: true
 		},
@@ -376,8 +489,52 @@ export function createSeedDataset() {
 			descriptionEn: 'Sample central Constantine ridge connector.',
 			descriptionAr: 'خط تجريبي يربط وسط قسنطينة بزواغي سليمان.',
 			stopIds: ['stop-cst-breche', 'stop-cst-palma', 'stop-cst-zouaghi'],
-			geometry: createLineString(c1Coords),
+			geometry: c1Resolved.geometry,
+			geometrySource: c1Resolved.geometrySource,
+			shapingPoints: [],
 			status: 'limited',
+			isSampleDemo: true
+		},
+		{
+			id: 'line-bja-b1',
+			cityId: 'city-bejaia-centre',
+			wilayaId: 'wilaya-06',
+			code: 'BJ1',
+			nameEn: 'Targa Ouzemmour — Place Gueydon',
+			nameAr: 'تارقة أوزمور — ساحة غيدون',
+			color: '#0284c7',
+			originLabelEn: 'Targa Ouzemmour Campus',
+			originLabelAr: 'تارقة أوزمور',
+			destinationLabelEn: 'Place Gueydon Port',
+			destinationLabelAr: 'ساحة غيدون',
+			descriptionEn: 'Sample Béjaïa urban corridor linking campus, station, and harbor.',
+			descriptionAr: 'خط حضري تجريبي يربط القطب الجامعي والمحطة البرية بميناء بجاية.',
+			stopIds: ['stop-bja-targa', 'stop-ic-bejaia', 'stop-bja-gueydon'],
+			geometry: bjaB1Resolved.geometry,
+			geometrySource: bjaB1Resolved.geometrySource,
+			shapingPoints: [],
+			status: 'active',
+			isSampleDemo: true
+		},
+		{
+			id: 'line-glm-g1',
+			cityId: 'city-guelma',
+			wilayaId: 'wilaya-24',
+			code: 'G1',
+			nameEn: 'Université — Gare Routière Guelma',
+			nameAr: 'الجامعة — المحطة البرية قالمة',
+			color: '#0d9488',
+			originLabelEn: 'Université 8 Mai 1945',
+			originLabelAr: 'جامعة 8 ماي 1945',
+			destinationLabelEn: 'Guelma Gare Routière',
+			destinationLabelAr: 'المحطة البرية قالمة',
+			descriptionEn: 'Sample Guelma urban line linking university, city centre, and bus station.',
+			descriptionAr: 'خط حضري تجريبي يربط الجامعة ووسط مدينة قالمة بالمحطة البرية.',
+			stopIds: ['stop-glm-univ', 'stop-glm-centre', 'stop-glm-gare'],
+			geometry: glmG1Resolved.geometry,
+			geometrySource: glmG1Resolved.geometrySource,
+			shapingPoints: [],
+			status: 'active',
 			isSampleDemo: true
 		}
 	];
@@ -408,6 +565,17 @@ export function createSeedDataset() {
 		[5.0604, 36.7486]
 	]);
 
+	const icCstGuelmaFallback = /** @type {[number, number][]} */ ([
+		[6.6054, 36.3461],
+		[7.1636, 36.3164],
+		[7.4347, 36.4714]
+	]);
+
+	const icAlgBejResolved = resolveRouteGeometry('ic-alg-bejaia', icAlgBejaiaCoords);
+	const icAlgOrnResolved = resolveRouteGeometry('ic-alg-oran', icAlgOranCoords);
+	const icCstBejResolved = resolveRouteGeometry('ic-cst-bejaia', icCstBejaiaCoords);
+	const icCstGlmResolved = resolveRouteGeometry('ic-cst-guelma', icCstGuelmaFallback);
+
 	/** @type {import('#lib/domain/models.js').IntercityRoute[]} */
 	const intercityRoutes = [
 		{
@@ -415,11 +583,13 @@ export function createSeedDataset() {
 			originCityId: 'city-algiers-centre',
 			destinationCityId: 'city-bejaia-centre',
 			stopIds: ['stop-alg-kharrouba', 'stop-ic-bouira', 'stop-ic-akbou', 'stop-ic-bejaia'],
-			geometry: createLineString(icAlgBejaiaCoords),
+			geometry: icAlgBejResolved.geometry,
+			geometrySource: icAlgBejResolved.geometrySource,
+			shapingPoints: [],
 			nameEn: 'Algiers → Béjaïa (Soummam Corridor)',
 			nameAr: 'الجزائر ← بجاية (ممر الصومام)',
-			distanceKm: 230,
-			estimatedDurationMin: 210,
+			distanceKm: icAlgBejResolved.osrmMeta?.distanceKm ?? 230,
+			estimatedDurationMin: icAlgBejResolved.osrmMeta?.estimatedDurationMin ?? 210,
 			isSampleDemo: true
 		},
 		{
@@ -427,7 +597,12 @@ export function createSeedDataset() {
 			originCityId: 'city-algiers-centre',
 			destinationCityId: 'city-oran-centre',
 			stopIds: ['stop-alg-kharrouba', 'stop-ic-chlef', 'stop-orn-bahia'],
-			geometry: createLineString(icAlgOranCoords),
+			geometry: icAlgOrnResolved.geometry,
+			geometrySource: icAlgOrnResolved.geometrySource,
+			shapingPoints: [
+				[2.32, 36.41],
+				[0.45, 35.92]
+			],
 			nameEn: 'Algiers → Oran (East-West Express)',
 			nameAr: 'الجزائر ← وهران (السريع شرق-غرب)',
 			distanceKm: 415,
@@ -439,11 +614,27 @@ export function createSeedDataset() {
 			originCityId: 'city-constantine-centre',
 			destinationCityId: 'city-bejaia-centre',
 			stopIds: ['stop-cst-palma', 'stop-ic-setif', 'stop-ic-bejaia'],
-			geometry: createLineString(icCstBejaiaCoords),
+			geometry: icCstBejResolved.geometry,
+			geometrySource: icCstBejResolved.geometrySource,
+			shapingPoints: [],
 			nameEn: 'Constantine → Béjaïa (Highlands Link)',
 			nameAr: 'قسنطينة ← بجاية (رابط الهضاب)',
-			distanceKm: 220,
-			estimatedDurationMin: 225,
+			distanceKm: icCstBejResolved.osrmMeta?.distanceKm ?? 220,
+			estimatedDurationMin: icCstBejResolved.osrmMeta?.estimatedDurationMin ?? 225,
+			isSampleDemo: true
+		},
+		{
+			id: 'ic-cst-guelma',
+			originCityId: 'city-constantine-centre',
+			destinationCityId: 'city-guelma',
+			stopIds: ['stop-cst-palma', 'stop-ic-oued-zenati', 'stop-glm-gare'],
+			geometry: icCstGlmResolved.geometry,
+			geometrySource: icCstGlmResolved.geometrySource,
+			shapingPoints: [],
+			nameEn: 'Constantine → Guelma (Seybouse Link)',
+			nameAr: 'قسنطينة ← قالمة (محور سيبوس)',
+			distanceKm: icCstGlmResolved.osrmMeta?.distanceKm ?? 106,
+			estimatedDurationMin: icCstGlmResolved.osrmMeta?.estimatedDurationMin ?? 96,
 			isSampleDemo: true
 		}
 	];
@@ -483,6 +674,30 @@ export function createSeedDataset() {
 			notes: 'Oran O1 demonstration fleet'
 		},
 		{
+			id: 'bus-202',
+			label: 'STF-202 (06)',
+			model: 'SNVI Urban Béjaïa Demo',
+			capacity: 40,
+			status: 'active',
+			notes: 'Béjaïa BJ1 demonstration fleet'
+		},
+		{
+			id: 'bus-203',
+			label: 'STF-203 (24)',
+			model: 'Yutong Guelma Demo',
+			capacity: 38,
+			status: 'active',
+			notes: 'Guelma G1 demonstration fleet'
+		},
+		{
+			id: 'bus-204',
+			label: 'STF-204 (25)',
+			model: 'SNVI Constantine Demo',
+			capacity: 40,
+			status: 'active',
+			notes: 'Constantine C1 demonstration fleet'
+		},
+		{
 			id: 'bus-301',
 			label: 'STF-301 (IC)',
 			model: 'Yutong ZK6122 Coach',
@@ -518,7 +733,7 @@ export function createSeedDataset() {
 			avatar: 'YM',
 			contactLabel: 'Radio #108 · Demo Dispatch',
 			licenseCategory: 'Category D — Urban Transit',
-			assignedTripIds: ['trip-u-s1-b', 'trip-u-s2-a']
+			assignedTripIds: ['trip-u-s1-b', 'trip-u-s2-a', 'trip-u-bja-1']
 		},
 		{
 			id: 'drv-3',
@@ -536,7 +751,7 @@ export function createSeedDataset() {
 			avatar: 'SB',
 			contactLabel: 'Radio #312 · East Demo',
 			licenseCategory: 'Category D — Long Distance',
-			assignedTripIds: ['trip-ic-cst-bej-1']
+			assignedTripIds: ['trip-ic-cst-bej-1', 'trip-ic-cst-glm-1', 'trip-u-cst-1', 'trip-u-glm-1']
 		}
 	];
 
@@ -684,6 +899,74 @@ export function createSeedDataset() {
 			availableSeats: 31,
 			status: 'Paused',
 			isSampleDemo: true
+		},
+		{
+			id: 'trip-u-cst-1',
+			routeType: 'urban',
+			routeId: 'line-cst-c1',
+			busId: 'bus-204',
+			driverId: 'drv-4',
+			operatorName: 'SUTRAF Constantine (Demo)',
+			departureTime: '08:30',
+			stopTimes: [
+				{ stopId: 'stop-cst-breche', plannedArrival: '08:30', plannedDeparture: '08:32' },
+				{ stopId: 'stop-cst-palma', plannedArrival: '08:40', plannedDeparture: '08:42' },
+				{ stopId: 'stop-cst-zouaghi', plannedArrival: '08:52', plannedDeparture: '08:52' }
+			],
+			availableSeats: 22,
+			status: 'Running',
+			isSampleDemo: true
+		},
+		{
+			id: 'trip-u-bja-1',
+			routeType: 'urban',
+			routeId: 'line-bja-b1',
+			busId: 'bus-202',
+			driverId: 'drv-2',
+			operatorName: 'SUTRAF Béjaïa (Demo)',
+			departureTime: '08:25',
+			stopTimes: [
+				{ stopId: 'stop-bja-targa', plannedArrival: '08:25', plannedDeparture: '08:26' },
+				{ stopId: 'stop-ic-bejaia', plannedArrival: '08:33', plannedDeparture: '08:35' },
+				{ stopId: 'stop-bja-gueydon', plannedArrival: '08:44', plannedDeparture: '08:44' }
+			],
+			availableSeats: 26,
+			status: 'Running',
+			isSampleDemo: true
+		},
+		{
+			id: 'trip-u-glm-1',
+			routeType: 'urban',
+			routeId: 'line-glm-g1',
+			busId: 'bus-203',
+			driverId: 'drv-4',
+			operatorName: 'SUTRAF Guelma (Demo)',
+			departureTime: '08:40',
+			stopTimes: [
+				{ stopId: 'stop-glm-univ', plannedArrival: '08:40', plannedDeparture: '08:41' },
+				{ stopId: 'stop-glm-centre', plannedArrival: '08:47', plannedDeparture: '08:48' },
+				{ stopId: 'stop-glm-gare', plannedArrival: '08:55', plannedDeparture: '08:55' }
+			],
+			availableSeats: 24,
+			status: 'Running',
+			isSampleDemo: true
+		},
+		{
+			id: 'trip-ic-cst-glm-1',
+			routeType: 'intercity',
+			routeId: 'ic-cst-guelma',
+			busId: 'bus-302',
+			driverId: 'drv-4',
+			operatorName: 'Seybouse Coach (Demo)',
+			departureTime: '09:30',
+			stopTimes: [
+				{ stopId: 'stop-cst-palma', plannedArrival: '09:15', plannedDeparture: '09:30' },
+				{ stopId: 'stop-ic-oued-zenati', plannedArrival: '10:25', plannedDeparture: '10:32' },
+				{ stopId: 'stop-glm-gare', plannedArrival: '11:15', plannedDeparture: '11:15' }
+			],
+			availableSeats: 29,
+			status: 'Running',
+			isSampleDemo: true
 		}
 	];
 
@@ -691,7 +974,7 @@ export function createSeedDataset() {
 	const vehiclePositions = [
 		{
 			tripId: 'trip-u-s1-a',
-			coordinates: interpolatePointAlongLine(s1Coords, 0.36),
+			coordinates: interpolatePointAlongLine(s1Resolved.geometry.coordinates, 0.36),
 			progress: 0.36,
 			currentStopIndex: 1,
 			updatedAt: SEED_UPDATED_AT,
@@ -699,7 +982,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-u-s1-b',
-			coordinates: interpolatePointAlongLine(s1Coords, 0.72),
+			coordinates: interpolatePointAlongLine(s1Resolved.geometry.coordinates, 0.72),
 			progress: 0.72,
 			currentStopIndex: 3,
 			updatedAt: SEED_UPDATED_AT,
@@ -707,7 +990,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-u-s2-a',
-			coordinates: interpolatePointAlongLine(s2Coords, 0.45),
+			coordinates: interpolatePointAlongLine(s2Resolved.geometry.coordinates, 0.45),
 			progress: 0.45,
 			currentStopIndex: 1,
 			updatedAt: SEED_UPDATED_AT,
@@ -715,7 +998,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-u-o1-a',
-			coordinates: interpolatePointAlongLine(o1Coords, 0.5),
+			coordinates: interpolatePointAlongLine(o1Resolved.geometry.coordinates, 0.5),
 			progress: 0.5,
 			currentStopIndex: 1,
 			updatedAt: SEED_UPDATED_AT,
@@ -723,7 +1006,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-ic-alg-bej-1',
-			coordinates: interpolatePointAlongLine(icAlgBejaiaCoords, 0.4),
+			coordinates: interpolatePointAlongLine(icAlgBejResolved.geometry.coordinates, 0.4),
 			progress: 0.4,
 			currentStopIndex: 1,
 			updatedAt: SEED_UPDATED_AT,
@@ -731,7 +1014,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-ic-alg-bej-2',
-			coordinates: icAlgBejaiaCoords[0],
+			coordinates: icAlgBejResolved.geometry.coordinates[0],
 			progress: 0,
 			currentStopIndex: 0,
 			updatedAt: SEED_UPDATED_AT,
@@ -739,7 +1022,7 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-ic-alg-orn-1',
-			coordinates: icAlgOranCoords[0],
+			coordinates: icAlgOrnResolved.geometry.coordinates[0],
 			progress: 0,
 			currentStopIndex: 0,
 			updatedAt: SEED_UPDATED_AT,
@@ -747,9 +1030,41 @@ export function createSeedDataset() {
 		},
 		{
 			tripId: 'trip-ic-cst-bej-1',
-			coordinates: interpolatePointAlongLine(icCstBejaiaCoords, 0.28),
+			coordinates: interpolatePointAlongLine(icCstBejResolved.geometry.coordinates, 0.28),
 			progress: 0.28,
 			currentStopIndex: 0,
+			updatedAt: SEED_UPDATED_AT,
+			isSimulated: true
+		},
+		{
+			tripId: 'trip-u-cst-1',
+			coordinates: interpolatePointAlongLine(c1Resolved.geometry.coordinates, 0.42),
+			progress: 0.42,
+			currentStopIndex: 1,
+			updatedAt: SEED_UPDATED_AT,
+			isSimulated: true
+		},
+		{
+			tripId: 'trip-u-bja-1',
+			coordinates: interpolatePointAlongLine(bjaB1Resolved.geometry.coordinates, 0.35),
+			progress: 0.35,
+			currentStopIndex: 1,
+			updatedAt: SEED_UPDATED_AT,
+			isSimulated: true
+		},
+		{
+			tripId: 'trip-u-glm-1',
+			coordinates: interpolatePointAlongLine(glmG1Resolved.geometry.coordinates, 0.55),
+			progress: 0.55,
+			currentStopIndex: 1,
+			updatedAt: SEED_UPDATED_AT,
+			isSimulated: true
+		},
+		{
+			tripId: 'trip-ic-cst-glm-1',
+			coordinates: interpolatePointAlongLine(icCstGlmResolved.geometry.coordinates, 0.38),
+			progress: 0.38,
+			currentStopIndex: 1,
 			updatedAt: SEED_UPDATED_AT,
 			isSimulated: true
 		}
