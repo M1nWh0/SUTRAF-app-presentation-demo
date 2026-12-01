@@ -18,13 +18,15 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { pickLocalized, t } from '#lib/stores/preferences.svelte.js';
 	import { transportStore } from '#lib/stores/transport.svelte.js';
-	import { estimateStopArrivals } from '#lib/domain/geometry.js';
+	import { computeTripLiveSnapshot } from '#lib/domain/simulation.js';
 
 	let fromCityId = $state('city-algiers-centre');
 	let toCityId = $state('city-bejaia-centre');
 	let pickerTarget = $state(/** @type {'from' | 'to' | null} */ (null));
 	let pickerOpen = $state(false);
 	let selectedBoardingStopId = $state('');
+
+	onMount(() => transportStore.startLiveClock());
 
 	let selectedTripId = $derived(
 		typeof window !== 'undefined' ? (page.url.searchParams.get('trip') ?? '') : ''
@@ -43,7 +45,6 @@
 	let stopMap = $derived(new Map(transportStore.dataset.stops.map((s) => [s.id, s])));
 	let busMap = $derived(new Map(transportStore.dataset.buses.map((b) => [b.id, b])));
 	let driverMap = $derived(new Map(transportStore.dataset.drivers.map((d) => [d.id, d])));
-	let posMap = $derived(new Map(transportStore.dataset.vehiclePositions.map((p) => [p.tripId, p])));
 	let intentMap = $derived(
 		new Map(transportStore.dataset.passengerIntents.map((i) => [i.tripId, i]))
 	);
@@ -58,17 +59,27 @@
 			(r) => r.originCityId === fromCityId && r.destinationCityId === toCityId
 		);
 		const routeMap = new Map(routes.map((r) => [r.id, r]));
+		const now = transportStore.nowMs;
 		return transportStore.dataset.trips
 			.filter((tr) => tr.routeType === 'intercity' && routeMap.has(tr.routeId))
 			.map((trip) => {
 				const route = routeMap.get(trip.routeId);
+				const stops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+					(route?.stopIds ?? []).map((id) => stopMap.get(id)).filter(Boolean)
+				);
+				const snapshot = computeTripLiveSnapshot(
+					trip,
+					route?.geometry.coordinates ?? [],
+					stops,
+					now
+				);
 				return {
 					trip,
 					route,
 					bus: busMap.get(trip.busId) ?? null,
 					driver: driverMap.get(trip.driverId) ?? null,
-					position: posMap.get(trip.id) ?? null,
-					stops: (route?.stopIds ?? []).map((id) => stopMap.get(id)).filter(Boolean),
+					snapshot,
+					stops,
 					intent: intentMap.get(trip.id) ?? null
 				};
 			});
@@ -82,21 +93,23 @@
 		if (!trip) return null;
 		const route = transportStore.dataset.intercityRoutes.find((r) => r.id === trip.routeId);
 		if (!route) return null;
-		const position = posMap.get(trip.id) ?? null;
-		const stops = route.stopIds.map((id) => stopMap.get(id)).filter(Boolean);
-		const etas = estimateStopArrivals(
-			route.stopIds,
-			position?.progress ?? 0,
-			route.estimatedDurationMin
+		const stops = /** @type {import('#lib/domain/models.js').Stop[]} */ (
+			route.stopIds.map((id) => stopMap.get(id)).filter(Boolean)
+		);
+		const snapshot = computeTripLiveSnapshot(
+			trip,
+			route.geometry.coordinates,
+			stops,
+			transportStore.nowMs
 		);
 		return {
 			trip,
 			route,
 			bus: busMap.get(trip.busId) ?? null,
 			driver: driverMap.get(trip.driverId) ?? null,
-			position,
+			snapshot,
 			stops,
-			etas,
+			etas: snapshot.stopArrivals,
 			intent: intentMap.get(trip.id) ?? null
 		};
 	});
@@ -127,13 +140,14 @@
 	);
 
 	let mapBuses = $derived(
-		activeTripDetail?.position && activeTripDetail.trip.status !== 'Inactive'
+		activeTripDetail && activeTripDetail.snapshot.status !== 'Inactive'
 			? [
 					{
 						tripId: activeTripDetail.trip.id,
 						label: activeTripDetail.bus?.label ?? activeTripDetail.trip.id,
-						coordinates: /** @type {[number, number]} */ (activeTripDetail.position.coordinates),
-						status: activeTripDetail.trip.status,
+						coordinates: activeTripDetail.snapshot.coordinates,
+						bearingDeg: activeTripDetail.snapshot.bearingDeg,
+						status: activeTripDetail.snapshot.status,
 						selected: true
 					}
 				]
@@ -195,12 +209,21 @@
 	{#if activeTripDetail}
 		{@const detail = activeTripDetail}
 		{@const lastStopIndex = detail.stops.length - 1}
-		<div class="flex items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center justify-between gap-2">
 			<Button variant="ghost" size="sm" class="-ms-2 gap-1.5" onclick={closeTrip}>
 				<ArrowLeftIcon class="size-4 rtl:rotate-180" />
 				<span>{t('intercity.backToSearch')}</span>
 			</Button>
-			<Badge variant="outline" class="text-[10px]">{t('app.sampleDemo')}</Badge>
+			<div class="flex flex-wrap items-center gap-1.5">
+				<Badge variant="outline" class="text-[10px]">
+					{detail.route.geometrySource === 'osrm'
+						? t('urban.geometryOsrm')
+						: detail.route.geometrySource === 'manual'
+							? t('urban.geometryManual')
+							: t('urban.geometrySchematic')}
+				</Badge>
+				<Badge variant="secondary" class="text-[10px]">{t('app.sampleDemo')}</Badge>
+			</div>
 		</div>
 
 		<Card.Root class="py-3">
@@ -212,15 +235,18 @@
 							{detail.trip.operatorName} · {detail.bus?.label}
 						</p>
 					</div>
-					<Badge variant="secondary" class="shrink-0 text-[10px]">{detail.trip.status}</Badge>
+					<Badge variant="secondary" class="shrink-0 text-[10px]">{detail.snapshot.status}</Badge>
 				</div>
-				<div class="flex flex-wrap gap-3 text-[11px] text-muted-foreground tabular-nums">
+				<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground tabular-nums">
 					<span>{t('intercity.departure')}: {detail.trip.departureTime}</span>
 					<span>
 						{t('intercity.plannedArrival')}:
 						{detail.trip.stopTimes[detail.trip.stopTimes.length - 1]?.plannedArrival ?? '—'}
 					</span>
 					<span>{detail.trip.availableSeats} {t('intercity.seatsAvailable')}</span>
+					<span>
+						{detail.snapshot.speedKmh} km/h · {Math.round(detail.snapshot.progress * 100)}%
+					</span>
 				</div>
 			</Card.Content>
 		</Card.Root>
@@ -295,12 +321,14 @@
 									st?.plannedArrival ||
 									'—'}
 							</p>
-							{#if detail.trip.status === 'Running' || detail.trip.status === 'Paused'}
+							{#if detail.snapshot.status === 'Running' || detail.snapshot.status === 'Paused'}
 								<p class="text-primary">
 									{#if eta?.passed}
 										{t('urban.stopPassed')}
-									{:else if eta}
+									{:else if eta?.etaAvailable && eta.etaMinutes !== null}
 										{t('intercity.simulatedEtaLabel')}: ~{eta.etaMinutes}m
+									{:else if eta}
+										{t('urban.etaPaused')} ({eta.remainingKm} km)
 									{/if}
 								</p>
 							{/if}
@@ -441,18 +469,20 @@
 							onclick={() => openTrip(item.trip.id)}
 							class="flex w-full flex-col gap-2.5 rounded-xl border bg-card p-3.5 text-start transition-colors outline-none hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
 						>
-							<div class="flex items-start justify-between gap-2">
-								<div class="min-w-0">
+							<div class="flex flex-wrap items-start justify-between gap-2">
+								<div class="min-w-0 flex-1">
 									<p class="truncate text-sm font-semibold">{item.trip.operatorName}</p>
 									<p class="truncate text-xs text-muted-foreground">
 										{item.bus?.label} · {item.bus?.model}
 									</p>
 								</div>
-								<div class="flex shrink-0 items-center gap-1">
+								<div class="flex shrink-0 flex-wrap items-center gap-1">
 									{#if item.intent}
-										<Badge class="text-[10px]">{t('intercity.waitingConfirmedTitle')}</Badge>
+										<Badge class="max-w-full truncate text-[10px]">
+											{t('intercity.waitingConfirmedTitle')}
+										</Badge>
 									{/if}
-									<Badge variant="secondary" class="text-[10px]">{item.trip.status}</Badge>
+									<Badge variant="secondary" class="text-[10px]">{item.snapshot.status}</Badge>
 								</div>
 							</div>
 

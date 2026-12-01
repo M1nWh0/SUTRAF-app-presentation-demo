@@ -29,20 +29,33 @@
 	 *   tripId: string,
 	 *   label: string,
 	 *   coordinates: [number, number],
+	 *   bearingDeg?: number,
 	 *   status?: string,
 	 *   selected?: boolean
 	 * }} MapBusFeature
+	 *
+	 * @typedef {{
+	 *   id: string,
+	 *   coordinates: [number, number][],
+	 *   color?: string,
+	 *   selected?: boolean
+	 * }} MapRouteFeature
 	 */
 
 	/**
 	 * @type {{
 	 *   routeCoordinates?: [number, number][],
+	 *   routes?: MapRouteFeature[],
 	 *   routeColor?: string,
 	 *   stops?: MapStopFeature[],
+	 *   shapingPoints?: [number, number][],
 	 *   buses?: MapBusFeature[],
 	 *   stopMinZoom?: number,
 	 *   heightClass?: string,
 	 *   interactivePick?: boolean,
+	 *   focusCoordinates?: [number, number] | null,
+	 *   focusZoom?: number,
+	 *   focusTrigger?: number,
 	 *   onstopselect?: (stopId: string, viaLongPress: boolean) => void,
 	 *   onbusselect?: (tripId: string, viaLongPress: boolean) => void,
 	 *   onmapclick?: (coords: [number, number]) => void
@@ -50,12 +63,17 @@
 	 */
 	let {
 		routeCoordinates = [],
+		routes = [],
 		routeColor = '#15803d',
 		stops = [],
+		shapingPoints = [],
 		buses = [],
 		stopMinZoom = URBAN_STOP_MIN_ZOOM,
 		heightClass = 'h-[270px]',
 		interactivePick = false,
+		focusCoordinates = null,
+		focusZoom = 13,
+		focusTrigger = 0,
 		onstopselect = undefined,
 		onbusselect = undefined,
 		onmapclick = undefined
@@ -74,6 +92,42 @@
 	let longPressTimer = null;
 	let longPressTriggered = false;
 	let lastRouteKey = '';
+	let lastFocusTrigger = 0;
+
+	/** Build crisp north-pointing white chevron RGBA sprite for bus direction overlays. */
+	function createDirectionArrowImage() {
+		const size = 24;
+		const data = new Uint8Array(size * size * 4);
+		// Draw clean upward pointing arrow / triangle within inner pixels
+		for (let y = 3; y <= 19; y++) {
+			const progress = (y - 3) / 16;
+			const halfWidth = progress <= 0.72 ? progress * 8 : (1 - progress) * 4 + 2;
+			const cx = 11.5;
+			for (let x = 0; x < size; x++) {
+				const dx = Math.abs(x - cx);
+				if (dx <= halfWidth) {
+					const idx = (y * size + x) * 4;
+					data[idx] = 255;
+					data[idx + 1] = 255;
+					data[idx + 2] = 255;
+					data[idx + 3] = 245;
+				}
+			}
+		}
+		return { width: size, height: size, data };
+	}
+
+	function computeGeometrySignature() {
+		if (routes.length > 0) {
+			return routes
+				.map(
+					(r) =>
+						`${r.id}:${r.coordinates.length}:${r.coordinates[0]?.[0] ?? ''},${r.coordinates[0]?.[1] ?? ''}`
+				)
+				.join('|');
+		}
+		return `${routeCoordinates.length}:${routeCoordinates[0]?.join(',') ?? ''}:${routeCoordinates[routeCoordinates.length - 1]?.join(',') ?? ''}`;
+	}
 
 	function supportsWebGL() {
 		if (typeof document === 'undefined') return false;
@@ -88,6 +142,25 @@
 	}
 
 	function buildRouteGeoJson() {
+		if (routes.length > 0) {
+			return {
+				type: /** @type {const} */ ('FeatureCollection'),
+				features: routes
+					.filter((r) => Array.isArray(r.coordinates) && r.coordinates.length >= 2)
+					.map((r) => ({
+						type: /** @type {const} */ ('Feature'),
+						properties: {
+							id: r.id,
+							color: r.color || routeColor,
+							selected: r.selected !== false
+						},
+						geometry: {
+							type: /** @type {const} */ ('LineString'),
+							coordinates: r.coordinates
+						}
+					}))
+			};
+		}
 		if (!routeCoordinates || routeCoordinates.length < 2) {
 			return { type: /** @type {const} */ ('FeatureCollection'), features: [] };
 		}
@@ -96,13 +169,27 @@
 			features: [
 				{
 					type: /** @type {const} */ ('Feature'),
-					properties: { color: routeColor },
+					properties: { id: 'single-route', color: routeColor, selected: true },
 					geometry: {
 						type: /** @type {const} */ ('LineString'),
 						coordinates: routeCoordinates
 					}
 				}
 			]
+		};
+	}
+
+	function buildShapingGeoJson() {
+		return {
+			type: /** @type {const} */ ('FeatureCollection'),
+			features: shapingPoints.map((coords, idx) => ({
+				type: /** @type {const} */ ('Feature'),
+				properties: { index: idx + 1 },
+				geometry: {
+					type: /** @type {const} */ ('Point'),
+					coordinates: coords
+				}
+			}))
 		};
 	}
 
@@ -135,6 +222,7 @@
 					tripId: b.tripId,
 					label: b.label,
 					status: b.status ?? 'Running',
+					bearing: Number.isFinite(b.bearingDeg) ? Number(b.bearingDeg) : 0,
 					selected: Boolean(b.selected)
 				},
 				geometry: {
@@ -147,8 +235,10 @@
 
 	function fitToContent() {
 		if (!map || !mapReady) return;
+		const routePts = routes.length > 0 ? routes.flatMap((r) => r.coordinates) : routeCoordinates;
 		const points = [
-			...routeCoordinates,
+			...routePts,
+			...shapingPoints,
 			...stops.map((s) => s.coordinates),
 			...buses.map((b) => b.coordinates)
 		];
@@ -168,26 +258,38 @@
 	function syncSources() {
 		if (!map || !mapReady) return;
 		const routeSrc = map.getSource('sutraf-route');
+		const shapingSrc = map.getSource('sutraf-shaping');
 		const stopsSrc = map.getSource('sutraf-stops');
 		const busesSrc = map.getSource('sutraf-buses');
 		if (routeSrc) routeSrc.setData(buildRouteGeoJson());
+		if (shapingSrc) shapingSrc.setData(buildShapingGeoJson());
 		if (stopsSrc) stopsSrc.setData(buildStopsGeoJson());
 		if (busesSrc) busesSrc.setData(buildBusesGeoJson());
-		if (map.getLayer('sutraf-route-line')) {
-			map.setPaintProperty('sutraf-route-line', 'line-color', routeColor);
-		}
 	}
 
 	$effect(() => {
 		// Track reactive inputs so overlays update in-place without rebuilding the map.
-		const routeKey = JSON.stringify(routeCoordinates) + routeColor;
+		const routeKey = computeGeometrySignature();
+		void routes;
+		void routeColor;
 		void stops;
+		void shapingPoints;
 		void buses;
+		const trigger = focusTrigger;
+		const targetCoord = focusCoordinates;
 		if (!mapReady) return;
 		syncSources();
 		if (routeKey !== lastRouteKey) {
 			lastRouteKey = routeKey;
 			fitToContent();
+		}
+		if (trigger > lastFocusTrigger && targetCoord && map) {
+			lastFocusTrigger = trigger;
+			map.easeTo({
+				center: targetCoord,
+				zoom: Math.max(map.getZoom(), focusZoom),
+				duration: 450
+			});
 		}
 	});
 
@@ -205,7 +307,9 @@
 	function inspectRenderedFeature(point, viaLongPress) {
 		if (!map) return false;
 		const busHits = map.queryRenderedFeatures([point.x, point.y], {
-			layers: ['sutraf-buses-circle']
+			layers: ['sutraf-buses-circle'].concat(
+				map.getLayer('sutraf-buses-arrow') ? ['sutraf-buses-arrow'] : []
+			)
 		});
 		if (busHits.length > 0) {
 			const tripId = busHits[0].properties?.tripId;
@@ -248,7 +352,12 @@
 			}
 			if (!containerEl) return;
 
-			const initialPoints = [...routeCoordinates, ...stops.map((s) => s.coordinates)];
+			const initialPoints = [
+				...routes.flatMap((r) => r.coordinates),
+				...routeCoordinates,
+				...stops.map((s) => s.coordinates),
+				...buses.map((b) => b.coordinates)
+			];
 			const initialCenter = initialPoints[0] ?? DEFAULT_CENTER;
 
 			const instance = new maplibre.Map({
@@ -263,9 +372,21 @@
 
 			instance.on('load', () => {
 				if (!map) return;
+				try {
+					if (!instance.hasImage('sutraf-bus-arrow')) {
+						instance.addImage('sutraf-bus-arrow', createDirectionArrowImage());
+					}
+				} catch {
+					// Keep circle rendering gracefully if custom canvas/image unsupported
+				}
+
 				instance.addSource('sutraf-route', {
 					type: 'geojson',
 					data: buildRouteGeoJson()
+				});
+				instance.addSource('sutraf-shaping', {
+					type: 'geojson',
+					data: buildShapingGeoJson()
 				});
 				instance.addSource('sutraf-stops', {
 					type: 'geojson',
@@ -281,7 +402,11 @@
 					type: 'line',
 					source: 'sutraf-route',
 					layout: { 'line-join': 'round', 'line-cap': 'round' },
-					paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 }
+					paint: {
+						'line-color': '#ffffff',
+						'line-width': ['case', ['==', ['get', 'selected'], false], 4.5, 7],
+						'line-opacity': ['case', ['==', ['get', 'selected'], false], 0.55, 0.85]
+					}
 				});
 
 				instance.addLayer({
@@ -289,7 +414,23 @@
 					type: 'line',
 					source: 'sutraf-route',
 					layout: { 'line-join': 'round', 'line-cap': 'round' },
-					paint: { 'line-color': routeColor, 'line-width': 4.5, 'line-opacity': 0.95 }
+					paint: {
+						'line-color': ['coalesce', ['get', 'color'], routeColor],
+						'line-width': ['case', ['==', ['get', 'selected'], false], 2.75, 4.5],
+						'line-opacity': ['case', ['==', ['get', 'selected'], false], 0.45, 0.95]
+					}
+				});
+
+				instance.addLayer({
+					id: 'sutraf-shaping-circle',
+					type: 'circle',
+					source: 'sutraf-shaping',
+					paint: {
+						'circle-radius': 5,
+						'circle-color': '#f59e0b',
+						'circle-stroke-color': '#ffffff',
+						'circle-stroke-width': 2
+					}
 				});
 
 				// Terminal dots visible at low zoom while hiding dense intermediate stops.
@@ -345,9 +486,19 @@
 					type: 'circle',
 					source: 'sutraf-buses',
 					paint: {
-						'circle-radius': 13,
-						'circle-color': '#16a34a',
-						'circle-opacity': 0.22
+						'circle-radius': ['case', ['==', ['get', 'selected'], true], 16, 13],
+						'circle-color': [
+							'match',
+							['get', 'status'],
+							'Paused',
+							'#d97706',
+							'Scheduled',
+							'#2563eb',
+							'Completed',
+							'#64748b',
+							'#16a34a'
+						],
+						'circle-opacity': ['case', ['==', ['get', 'selected'], true], 0.34, 0.2]
 					}
 				});
 
@@ -356,12 +507,38 @@
 					type: 'circle',
 					source: 'sutraf-buses',
 					paint: {
-						'circle-radius': ['case', ['==', ['get', 'selected'], true], 9.5, 8],
-						'circle-color': ['case', ['==', ['get', 'status'], 'Paused'], '#d97706', '#15803d'],
+						'circle-radius': ['case', ['==', ['get', 'selected'], true], 10.5, 8.5],
+						'circle-color': [
+							'match',
+							['get', 'status'],
+							'Paused',
+							'#d97706',
+							'Scheduled',
+							'#2563eb',
+							'Completed',
+							'#475569',
+							'#15803d'
+						],
 						'circle-stroke-color': '#ffffff',
 						'circle-stroke-width': 2.5
 					}
 				});
+
+				if (instance.hasImage('sutraf-bus-arrow')) {
+					instance.addLayer({
+						id: 'sutraf-buses-arrow',
+						type: 'symbol',
+						source: 'sutraf-buses',
+						layout: {
+							'icon-image': 'sutraf-bus-arrow',
+							'icon-size': ['case', ['==', ['get', 'selected'], true], 0.62, 0.5],
+							'icon-rotate': ['coalesce', ['get', 'bearing'], 0],
+							'icon-rotation-alignment': 'map',
+							'icon-allow-overlap': true,
+							'icon-ignore-placement': true
+						}
+					});
+				}
 
 				instance.addLayer({
 					id: 'sutraf-buses-label',
@@ -383,7 +560,7 @@
 				currentZoom = instance.getZoom();
 				mapReady = true;
 				loading = false;
-				lastRouteKey = JSON.stringify(routeCoordinates) + routeColor;
+				lastRouteKey = computeGeometrySignature();
 				fitToContent();
 			});
 

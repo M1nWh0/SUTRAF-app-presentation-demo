@@ -1,25 +1,31 @@
 <script>
+	import { onMount } from 'svelte';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
 	import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
-	import MapIcon from '@lucide/svelte/icons/map';
-	import NavigationIcon from '@lucide/svelte/icons/navigation';
+	import LocateFixedIcon from '@lucide/svelte/icons/locate-fixed';
+	import CompassIcon from '@lucide/svelte/icons/compass';
+	import GaugeIcon from '@lucide/svelte/icons/gauge';
+	import RouteIcon from '@lucide/svelte/icons/route';
 	import TransitMap from '#lib/components/map/TransitMap.svelte';
 	import StateNotice from '#lib/components/shell/StateNotice.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { getDemoAccountByRole } from '#lib/config/demo-accounts.js';
+	import { computeTripLiveSnapshot, formatHeadingDirection } from '#lib/domain/simulation.js';
 	import { canTransitionTripStatus } from '#lib/domain/validation.js';
-	import { pickLocalized, t } from '#lib/stores/preferences.svelte.js';
+	import { preferences, pickLocalized, t } from '#lib/stores/preferences.svelte.js';
 	import { transportStore } from '#lib/stores/transport.svelte.js';
 
 	const demoDriverId = getDemoAccountByRole('driver')?.driverId ?? 'drv-1';
 
 	let selectedTripId = $state('');
-	let showMapPreview = $state(false);
 	let actionError = $state('');
+	let focusTrigger = $state(0);
+
+	onMount(() => transportStore.startLiveClock());
 
 	let driver = $derived(
 		transportStore.dataset.drivers.find((d) => d.id === demoDriverId) ??
@@ -50,7 +56,9 @@
 
 	let stopMap = $derived(new Map(transportStore.dataset.stops.map((s) => [s.id, s])));
 	let activeStops = $derived(
-		activeRoute ? activeRoute.stopIds.map((id) => stopMap.get(id)).filter(Boolean) : []
+		/** @type {import('#lib/domain/models.js').Stop[]} */ (
+			activeRoute ? activeRoute.stopIds.map((id) => stopMap.get(id)).filter(Boolean) : []
+		)
 	);
 
 	let activeBus = $derived(
@@ -59,18 +67,25 @@
 			: null
 	);
 
-	let activePos = $derived(
-		activeTrip
-			? (transportStore.dataset.vehiclePositions.find((p) => p.tripId === activeTrip.id) ?? null)
+	let liveSnapshot = $derived(
+		activeTrip && activeRoute
+			? computeTripLiveSnapshot(
+					activeTrip,
+					activeRoute.geometry.coordinates,
+					activeStops,
+					transportStore.nowMs
+				)
 			: null
 	);
 
-	let currentStopIndex = $derived(activePos?.currentStopIndex ?? 0);
+	let currentStopIndex = $derived(liveSnapshot?.currentStopIndex ?? 0);
+	let nextStopIndex = $derived(liveSnapshot?.nextStopIndex ?? 0);
 	let currentStop = $derived(activeStops[currentStopIndex] ?? null);
-	let nextStop = $derived(
-		activeStops[Math.min(activeStops.length - 1, currentStopIndex + 1)] ?? null
+	let nextStop = $derived(activeStops[nextStopIndex] ?? null);
+	let progressPercent = $derived(Math.round((liveSnapshot?.progress ?? 0) * 100));
+	let nextStopEta = $derived(
+		nextStop && liveSnapshot ? (liveSnapshot.stopArrivals[nextStop.id] ?? null) : null
 	);
-	let progressPercent = $derived(Math.round((activePos?.progress ?? 0) * 100));
 
 	let mapStops = $derived(
 		activeStops.map((stop, idx) => ({
@@ -79,18 +94,19 @@
 			kind: stop.kind,
 			coordinates: stop.coordinates,
 			isTerminal: idx === 0 || idx === activeStops.length - 1,
-			selected: idx === currentStopIndex + 1
+			selected: idx === nextStopIndex
 		}))
 	);
 
 	let mapBuses = $derived(
-		activeTrip && activePos
+		activeTrip && liveSnapshot
 			? [
 					{
 						tripId: activeTrip.id,
 						label: activeBus?.label ?? activeTrip.busId,
-						coordinates: activePos.coordinates,
-						status: activeTrip.status,
+						coordinates: liveSnapshot.coordinates,
+						bearingDeg: liveSnapshot.bearingDeg,
+						status: liveSnapshot.status,
 						selected: true
 					}
 				]
@@ -108,24 +124,20 @@
 		}
 	}
 
-	/** @param {number} nextProgress */
-	function updateProgress(nextProgress) {
+	function handleReset() {
 		if (!activeTrip) return;
 		actionError = '';
-		transportStore.setTripProgress(activeTrip.id, nextProgress);
-	}
-
-	function advanceToNextStop() {
-		if (!activeTrip || activeStops.length < 2) return;
-		const denom = activeStops.length - 1;
-		const targetIdx = Math.min(denom, currentStopIndex + 1);
-		updateProgress(targetIdx / denom);
+		try {
+			transportStore.resetTripSimulation(activeTrip.id);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : 'Reset error';
+		}
 	}
 </script>
 
 <div class="space-y-4">
 	<div class="space-y-1.5">
-		<div class="flex items-center justify-between gap-2">
+		<div class="flex flex-wrap items-center justify-between gap-2">
 			<h1 class="text-lg font-bold tracking-tight">{t('driver.consoleTitle')}</h1>
 			<Badge variant="secondary" class="text-[10px]">{t('app.simulated')}</Badge>
 		</div>
@@ -142,7 +154,7 @@
 			title={t('driver.noTripsTitle')}
 			description={t('driver.noTripsDesc')}
 		/>
-	{:else if activeTrip && activeRoute}
+	{:else if activeTrip && activeRoute && liveSnapshot}
 		{#if assignedTrips.length > 1}
 			<div class="space-y-1.5">
 				<p class="text-[11px] font-medium text-muted-foreground">{t('driver.assignedTrips')}</p>
@@ -161,44 +173,122 @@
 			</div>
 		{/if}
 
+		<!-- Central Live Driver Map -->
+		<section class="space-y-2">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex min-w-0 items-center gap-1.5">
+					<RouteIcon class="size-4 shrink-0 text-primary" />
+					<h2 class="truncate text-xs font-semibold">{t('driver.mapTitle')}</h2>
+				</div>
+				<div class="flex shrink-0 items-center gap-1.5">
+					<Badge variant="outline" class="text-[10px]">
+						{activeRoute.geometrySource === 'osrm'
+							? t('urban.geometryOsrm')
+							: t('urban.geometrySchematic')}
+					</Badge>
+					<Button type="button" variant="outline" size="xs" onclick={() => (focusTrigger += 1)}>
+						<LocateFixedIcon class="size-3.5" />
+						<span>{t('driver.centerOnBus')}</span>
+					</Button>
+				</div>
+			</div>
+
+			<TransitMap
+				routeCoordinates={activeRoute.geometry.coordinates}
+				routeColor={'color' in activeRoute ? activeRoute.color : '#15803d'}
+				stops={mapStops}
+				buses={mapBuses}
+				focusCoordinates={liveSnapshot.coordinates}
+				{focusTrigger}
+				stopMinZoom={activeTrip.routeType === 'urban' ? 11.5 : 6.5}
+				heightClass="h-[250px]"
+			/>
+		</section>
+
+		<!-- Assigned Trip & Live Telemetry Summary -->
 		<Card.Root>
 			<Card.Header class="pb-3">
-				<div class="flex items-start justify-between gap-2">
-					<div class="min-w-0">
-						<Card.Title class="truncate text-sm">{pickLocalized(activeRoute)}</Card.Title>
-						<Card.Description class="text-xs">
+				<div class="flex flex-wrap items-start justify-between gap-2">
+					<div class="min-w-0 flex-1">
+						<Card.Title class="text-sm break-words">{pickLocalized(activeRoute)}</Card.Title>
+						<Card.Description class="text-xs break-words">
 							{t('driver.assignedVehicle')}: {activeBus?.label ?? activeTrip.busId} ({activeBus?.model ??
 								'—'})
 						</Card.Description>
 					</div>
-					<Badge class="shrink-0 text-[10px]">{activeTrip.status}</Badge>
+					<Badge class="shrink-0 text-[10px]">{liveSnapshot.status}</Badge>
 				</div>
 			</Card.Header>
-			<Card.Content class="space-y-2.5 text-xs">
+			<Card.Content class="space-y-3 text-xs">
+				<!-- Read-only Journey Progress Indicator -->
+				<div class="space-y-1.5">
+					<div class="flex items-center justify-between gap-2 text-[11px]">
+						<span class="font-medium text-muted-foreground">{t('driver.journeyProgress')}</span>
+						<span class="font-semibold tabular-nums">
+							{progressPercent}% · {liveSnapshot.travelledKm} / {liveSnapshot.totalKm} km
+						</span>
+					</div>
+					<div
+						class="h-2 w-full overflow-hidden rounded-full bg-muted"
+						role="progressbar"
+						aria-valuenow={progressPercent}
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-label={t('driver.journeyProgress')}
+					>
+						<div
+							class="h-full rounded-full bg-primary transition-[width] duration-300"
+							style={`width: ${progressPercent}%`}
+						></div>
+					</div>
+				</div>
+
 				<div class="grid grid-cols-2 gap-2 rounded-xl border bg-muted/40 p-2.5">
+					<div class="min-w-0">
+						<p class="text-[10px] text-muted-foreground">{t('driver.directionLabel')}</p>
+						<p class="flex items-center gap-1 truncate font-semibold tabular-nums">
+							<CompassIcon class="size-3.5 shrink-0 text-primary" />
+							<span class="truncate">
+								{formatHeadingDirection(liveSnapshot.bearingDeg, preferences.language)}
+							</span>
+						</p>
+					</div>
+					<div class="min-w-0">
+						<p class="text-[10px] text-muted-foreground">{t('driver.speedLabel')}</p>
+						<p class="flex items-center gap-1 truncate font-semibold tabular-nums">
+							<GaugeIcon class="size-3.5 shrink-0 text-primary" />
+							<span>{liveSnapshot.speedKmh} km/h</span>
+						</p>
+					</div>
 					<div class="min-w-0">
 						<p class="text-[10px] text-muted-foreground">{t('driver.currentStop')}</p>
 						<p class="truncate font-semibold">{pickLocalized(currentStop) || '—'}</p>
 					</div>
 					<div class="min-w-0">
 						<p class="text-[10px] text-muted-foreground">{t('driver.nextStop')}</p>
-						<p class="truncate font-semibold text-primary">{pickLocalized(nextStop) || '—'}</p>
+						<p class="truncate font-semibold text-primary">
+							{pickLocalized(nextStop) || '—'}
+							{#if nextStopEta?.etaAvailable && nextStopEta.etaMinutes !== null && !nextStopEta.passed}
+								<span class="font-normal text-muted-foreground tabular-nums">
+									(~{nextStopEta.etaMinutes}m)
+								</span>
+							{/if}
+						</p>
 					</div>
 				</div>
 
-				{#if activePos}
-					<div
-						class="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums"
-					>
-						<span>{t('driver.coordinatesLabel')}</span>
-						<span>
-							{activePos.coordinates[1].toFixed(4)}, {activePos.coordinates[0].toFixed(4)}
-						</span>
-					</div>
-				{/if}
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums"
+				>
+					<span>{t('driver.coordinatesLabel')}</span>
+					<span>
+						{liveSnapshot.coordinates[1].toFixed(4)}, {liveSnapshot.coordinates[0].toFixed(4)}
+					</span>
+				</div>
 			</Card.Content>
 		</Card.Root>
 
+		<!-- Time-Based Simulation Lifecycle Controls (NO sliders or manual position jumps) -->
 		<Card.Root>
 			<Card.Header class="pb-2">
 				<Card.Title class="text-sm">{t('driver.tripControls')}</Card.Title>
@@ -208,13 +298,13 @@
 					<Button
 						type="button"
 						size="sm"
-						disabled={!canTransitionTripStatus(activeTrip.status, 'Running') ||
-							activeTrip.status === 'Running'}
+						disabled={!canTransitionTripStatus(liveSnapshot.status, 'Running') ||
+							liveSnapshot.status === 'Running'}
 						onclick={() => handleTransition('Running')}
 					>
-						<PlayIcon class="size-3.5" />
-						<span>
-							{activeTrip.status === 'Paused' ? t('driver.resumeTrip') : t('driver.startTrip')}
+						<PlayIcon class="size-3.5 shrink-0" />
+						<span class="truncate">
+							{liveSnapshot.status === 'Paused' ? t('driver.resumeTrip') : t('driver.startTrip')}
 						</span>
 					</Button>
 
@@ -222,36 +312,35 @@
 						type="button"
 						size="sm"
 						variant="outline"
-						disabled={!canTransitionTripStatus(activeTrip.status, 'Paused') ||
-							activeTrip.status === 'Paused'}
+						disabled={!canTransitionTripStatus(liveSnapshot.status, 'Paused') ||
+							liveSnapshot.status === 'Paused'}
 						onclick={() => handleTransition('Paused')}
 					>
-						<PauseIcon class="size-3.5" />
-						<span>{t('driver.pauseTrip')}</span>
+						<PauseIcon class="size-3.5 shrink-0" />
+						<span class="truncate">{t('driver.pauseTrip')}</span>
 					</Button>
 
 					<Button
 						type="button"
 						size="sm"
 						variant="secondary"
-						disabled={!canTransitionTripStatus(activeTrip.status, 'Completed') ||
-							activeTrip.status === 'Completed'}
+						disabled={!canTransitionTripStatus(liveSnapshot.status, 'Completed') ||
+							liveSnapshot.status === 'Completed'}
 						onclick={() => handleTransition('Completed')}
 					>
-						<CheckCircle2Icon class="size-3.5" />
-						<span>{t('driver.finishTrip')}</span>
+						<CheckCircle2Icon class="size-3.5 shrink-0" />
+						<span class="truncate">{t('driver.finishTrip')}</span>
 					</Button>
 
 					<Button
 						type="button"
 						size="sm"
 						variant="outline"
-						disabled={!canTransitionTripStatus(activeTrip.status, 'Scheduled') ||
-							activeTrip.status === 'Scheduled'}
-						onclick={() => handleTransition('Scheduled')}
+						disabled={liveSnapshot.status === 'Scheduled' && liveSnapshot.travelledKm === 0}
+						onclick={handleReset}
 					>
-						<RotateCcwIcon class="size-3.5" />
-						<span>{t('driver.resetScheduled')}</span>
+						<RotateCcwIcon class="size-3.5 shrink-0" />
+						<span class="truncate">{t('driver.resetScheduled')}</span>
 					</Button>
 				</div>
 
@@ -261,93 +350,10 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root>
-			<Card.Header class="pb-2">
-				<div class="flex items-center justify-between gap-2">
-					<Card.Title class="text-sm">{t('driver.progressControl')}</Card.Title>
-					<Badge variant="outline" class="text-xs tabular-nums">{progressPercent}%</Badge>
-				</div>
-			</Card.Header>
-			<Card.Content class="space-y-3">
-				<input
-					type="range"
-					min="0"
-					max="100"
-					step="1"
-					value={progressPercent}
-					aria-label={t('driver.progressControl')}
-					class="w-full cursor-pointer accent-primary"
-					oninput={(e) => {
-						const val = Number(/** @type {HTMLInputElement} */ (e.currentTarget).value);
-						updateProgress(val / 100);
-					}}
-				/>
-
-				<div class="flex flex-wrap gap-1.5">
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						disabled={progressPercent <= 0}
-						onclick={() => updateProgress((activePos?.progress ?? 0) - 0.1)}
-					>
-						{t('driver.stepBack')}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						disabled={progressPercent >= 100}
-						onclick={() => updateProgress((activePos?.progress ?? 0) + 0.1)}
-					>
-						{t('driver.stepForward')}
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						class="flex-1"
-						disabled={progressPercent >= 100}
-						onclick={advanceToNextStop}
-					>
-						<NavigationIcon class="size-3" />
-						<span>{t('driver.nextStopJump')}</span>
-					</Button>
-				</div>
-			</Card.Content>
-		</Card.Root>
-
-		<div class="space-y-2">
-			<div class="flex items-center justify-between gap-2">
-				<span class="flex items-center gap-1.5 text-xs font-semibold">
-					<MapIcon class="size-4 text-primary" />
-					{t('driver.toggleMapPreview')}
-				</span>
-				<Button
-					type="button"
-					variant="outline"
-					size="xs"
-					onclick={() => (showMapPreview = !showMapPreview)}
-				>
-					{showMapPreview ? t('driver.hideMap') : t('driver.showMap')}
-				</Button>
-			</div>
-
-			{#if showMapPreview}
-				<TransitMap
-					routeCoordinates={activeRoute.geometry.coordinates}
-					routeColor={'color' in activeRoute ? activeRoute.color : '#15803d'}
-					stops={mapStops}
-					buses={mapBuses}
-					stopMinZoom={activeTrip.routeType === 'urban' ? 11.5 : 6.5}
-					heightClass="h-[220px]"
-				/>
-			{/if}
-		</div>
-
 		<Card.Root class="py-2">
 			<Card.Content class="divide-y px-3 py-0">
 				{#each activeStops as stop, idx (stop.id)}
+					{@const eta = liveSnapshot.stopArrivals[stop.id]}
 					<div class="flex items-center justify-between gap-2 py-2 text-xs">
 						<div class="flex min-w-0 items-center gap-2">
 							<span
@@ -362,8 +368,14 @@
 							</span>
 							<span class="truncate font-medium">{pickLocalized(stop)}</span>
 						</div>
-						{#if idx === currentStopIndex + 1}
-							<Badge variant="secondary" class="text-[10px]">{t('driver.nextStop')}</Badge>
+						{#if eta?.passed}
+							<Badge variant="outline" class="shrink-0 text-[10px]">{t('urban.stopPassed')}</Badge>
+						{:else if eta?.etaAvailable && eta.etaMinutes !== null}
+							<Badge variant="secondary" class="shrink-0 text-[10px] tabular-nums">
+								~{eta.etaMinutes}m
+							</Badge>
+						{:else if idx === nextStopIndex}
+							<Badge variant="outline" class="shrink-0 text-[10px]">{t('driver.nextStop')}</Badge>
 						{/if}
 					</div>
 				{/each}

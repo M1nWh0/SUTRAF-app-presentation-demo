@@ -1,16 +1,14 @@
 <script>
-	import { onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BusIcon from '@lucide/svelte/icons/bus';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import PlayIcon from '@lucide/svelte/icons/play';
-	import PauseIcon from '@lucide/svelte/icons/pause';
-	import StepForwardIcon from '@lucide/svelte/icons/step-forward';
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import InfoIcon from '@lucide/svelte/icons/info';
+	import CompassIcon from '@lucide/svelte/icons/compass';
 	import TransitMap from '#lib/components/map/TransitMap.svelte';
 	import StateNotice from '#lib/components/shell/StateNotice.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -19,16 +17,15 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { preferences, pickLocalized, t } from '#lib/stores/preferences.svelte.js';
 	import { transportStore } from '#lib/stores/transport.svelte.js';
-	import { estimateStopArrivals } from '#lib/domain/geometry.js';
+	import { computeTripLiveSnapshot } from '#lib/domain/simulation.js';
 
 	let showAllCities = $state(false);
-	let autoSimulate = $state(false);
 	let selectedTripId = $state('');
 	let selectedStopId = $state('');
 	let busDialogOpen = $state(false);
 	let stopDialogOpen = $state(false);
-	/** @type {ReturnType<typeof setInterval> | null} */
-	let simTimer = null;
+
+	onMount(() => transportStore.startLiveClock());
 
 	let selectedLineId = $derived(
 		typeof window !== 'undefined' ? (page.url.searchParams.get('line') ?? '') : ''
@@ -52,28 +49,34 @@
 	let stopMap = $derived(new Map(transportStore.dataset.stops.map((s) => [s.id, s])));
 	let busMap = $derived(new Map(transportStore.dataset.buses.map((b) => [b.id, b])));
 	let driverMap = $derived(new Map(transportStore.dataset.drivers.map((d) => [d.id, d])));
-	let posMap = $derived(new Map(transportStore.dataset.vehiclePositions.map((p) => [p.tripId, p])));
 
 	let activeLineStops = $derived(
-		activeLine ? activeLine.stopIds.map((id) => stopMap.get(id)).filter(Boolean) : []
+		/** @type {import('#lib/domain/models.js').Stop[]} */ (
+			activeLine ? activeLine.stopIds.map((id) => stopMap.get(id)).filter(Boolean) : []
+		)
 	);
 
-	let activeLineTrips = $derived(
-		activeLine
-			? transportStore.dataset.trips
-					.filter((tr) => tr.routeType === 'urban' && tr.routeId === activeLine.id)
-					.map((trip) => {
-						const position = posMap.get(trip.id) ?? null;
-						return {
-							trip,
-							bus: busMap.get(trip.busId) ?? null,
-							driver: driverMap.get(trip.driverId) ?? null,
-							position,
-							etas: estimateStopArrivals(activeLine.stopIds, position?.progress ?? 0, 32)
-						};
-					})
-			: []
-	);
+	let activeLineTrips = $derived.by(() => {
+		if (!activeLine) return [];
+		const now = transportStore.nowMs;
+		return transportStore.dataset.trips
+			.filter((tr) => tr.routeType === 'urban' && tr.routeId === activeLine.id)
+			.map((trip) => {
+				const snapshot = computeTripLiveSnapshot(
+					trip,
+					activeLine.geometry.coordinates,
+					activeLineStops,
+					now
+				);
+				return {
+					trip,
+					bus: busMap.get(trip.busId) ?? null,
+					driver: driverMap.get(trip.driverId) ?? null,
+					snapshot,
+					etas: snapshot.stopArrivals
+				};
+			});
+	});
 
 	let mapStops = $derived(
 		activeLineStops.map((stop, idx) => ({
@@ -88,12 +91,13 @@
 
 	let mapBuses = $derived(
 		activeLineTrips
-			.filter((item) => item.position && item.trip.status !== 'Inactive')
+			.filter((item) => item.snapshot.status !== 'Inactive')
 			.map((item) => ({
 				tripId: item.trip.id,
 				label: item.bus?.label ?? item.trip.id,
-				coordinates: /** @type {[number, number]} */ (item.position?.coordinates),
-				status: item.trip.status,
+				coordinates: item.snapshot.coordinates,
+				bearingDeg: item.snapshot.bearingDeg,
+				status: item.snapshot.status,
 				selected: item.trip.id === selectedTripId
 			}))
 	);
@@ -105,32 +109,42 @@
 	let inspectedStop = $derived(selectedStopId ? (stopMap.get(selectedStopId) ?? null) : null);
 
 	/**
-	 * Find the closest active bus ETA for a given stop on this line.
+	 * Find the most relevant active/paused bus arrival info for a given stop on this line.
 	 * @param {string} stopId
 	 */
 	function getClosestEtaForStop(stopId) {
-		/** @type {{ trip: any, bus: any, driver: any, etaMinutes: number, passed: boolean } | null} */
+		/** @type {{ trip: any, bus: any, driver: any, snapshot: any, etaMinutes: number | null, etaAvailable: boolean, passed: boolean, status: string, remainingKm: number } | null} */
 		let best = null;
 		for (const item of activeLineTrips) {
-			if (item.trip.status !== 'Running' && item.trip.status !== 'Paused') continue;
+			if (item.snapshot.status === 'Inactive' || item.snapshot.status === 'Scheduled') continue;
 			const etaInfo = item.etas[stopId];
 			if (!etaInfo) continue;
-			if (!etaInfo.passed && (!best || best.passed || etaInfo.etaMinutes < best.etaMinutes)) {
-				best = {
-					trip: item.trip,
-					bus: item.bus,
-					driver: item.driver,
-					etaMinutes: etaInfo.etaMinutes,
-					passed: false
-				};
-			} else if (!best) {
-				best = {
-					trip: item.trip,
-					bus: item.bus,
-					driver: item.driver,
-					etaMinutes: 0,
-					passed: etaInfo.passed
-				};
+
+			const candidate = {
+				trip: item.trip,
+				bus: item.bus,
+				driver: item.driver,
+				snapshot: item.snapshot,
+				etaMinutes: etaInfo.etaMinutes,
+				etaAvailable: etaInfo.etaAvailable,
+				passed: etaInfo.passed,
+				status: item.snapshot.status,
+				remainingKm: etaInfo.remainingKm
+			};
+
+			if (!best) {
+				best = candidate;
+				continue;
+			}
+			// Prefer running unpassed bus with smallest ETA; fall back to any unpassed bus
+			if (
+				!candidate.passed &&
+				(best.passed ||
+					(candidate.etaAvailable &&
+						(!best.etaAvailable ||
+							(candidate.etaMinutes ?? Infinity) < (best.etaMinutes ?? Infinity))))
+			) {
+				best = candidate;
 			}
 		}
 		return best;
@@ -172,23 +186,6 @@
 		};
 	}
 
-	$effect(() => {
-		if (simTimer) {
-			clearInterval(simTimer);
-			simTimer = null;
-		}
-		if (autoSimulate && activeLine) {
-			simTimer = setInterval(() => {
-				if (typeof document !== 'undefined' && document.hidden) return;
-				transportStore.tickRunningSimulations(0.04);
-			}, 3000);
-		}
-	});
-
-	onDestroy(() => {
-		if (simTimer) clearInterval(simTimer);
-	});
-
 	/** @param {string} id */
 	async function openLine(id) {
 		selectedTripId = '';
@@ -198,7 +195,6 @@
 	}
 
 	async function closeLine() {
-		autoSimulate = false;
 		await goto(resolve('/passenger/urban'));
 	}
 
@@ -206,16 +202,28 @@
 	function statusLabel(status) {
 		return t(`urban.lineStatus.${status}`);
 	}
+
+	/** @param {string | undefined} source */
+	function geometrySourceLabel(source) {
+		if (source === 'osrm') return t('urban.geometryOsrm');
+		if (source === 'manual') return t('urban.geometryManual');
+		return t('urban.geometrySchematic');
+	}
 </script>
 
 <div class="space-y-4">
 	{#if activeLine}
-		<div class="flex items-center justify-between gap-2">
-			<Button variant="ghost" size="sm" class="-ms-2 gap-1.5" onclick={closeLine}>
-				<ArrowLeftIcon class="size-4 rtl:rotate-180" />
-				<span>{t('urban.backToLines')}</span>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<Button variant="ghost" size="sm" class="-ms-2 min-w-0 gap-1.5" onclick={closeLine}>
+				<ArrowLeftIcon class="size-4 shrink-0 rtl:rotate-180" />
+				<span class="truncate">{t('urban.backToLines')}</span>
 			</Button>
-			<Badge variant="outline" class="text-[10px]">{t('app.sampleDemo')}</Badge>
+			<div class="flex flex-wrap items-center gap-1.5">
+				<Badge variant="outline" class="text-[10px]">
+					{geometrySourceLabel(activeLine.geometrySource)}
+				</Badge>
+				<Badge variant="secondary" class="text-[10px]">{t('app.sampleDemo')}</Badge>
+			</div>
 		</div>
 
 		<Card.Root class="py-3">
@@ -249,36 +257,9 @@
 			onstopselect={(stopId) => openStopDetails(stopId, true)}
 		/>
 
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<p class="flex-1 text-[11px] leading-snug text-muted-foreground">
-				{t('urban.tapOrHoldHint')}
-			</p>
-			<div class="flex shrink-0 gap-1.5">
-				<Button
-					type="button"
-					variant="outline"
-					size="xs"
-					onclick={() => transportStore.tickRunningSimulations(0.06)}
-				>
-					<StepForwardIcon class="size-3.5" />
-					<span>{t('urban.simulateStep')}</span>
-				</Button>
-				<Button
-					type="button"
-					variant={autoSimulate ? 'default' : 'outline'}
-					size="xs"
-					onclick={() => (autoSimulate = !autoSimulate)}
-				>
-					{#if autoSimulate}
-						<PauseIcon class="size-3.5" />
-						<span>{t('urban.autoSimOn')}</span>
-					{:else}
-						<PlayIcon class="size-3.5" />
-						<span>{t('urban.autoSimOff')}</span>
-					{/if}
-				</Button>
-			</div>
-		</div>
+		<p class="text-[11px] leading-snug text-muted-foreground">
+			{t('urban.tapOrHoldHint')}
+		</p>
 
 		<section class="space-y-2">
 			<h2 class="text-sm font-semibold">{t('urban.simulatedBuses')}</h2>
@@ -288,9 +269,10 @@
 				<div class="grid gap-2">
 					{#each activeLineTrips as item (item.trip.id)}
 						{@const hold = makeLongPressHandlers(() => openBusDetails(item.trip.id, true))}
+						{@const progressPct = Math.round(item.snapshot.progress * 100)}
 						<div
 							class={[
-								'flex items-center justify-between gap-2.5 rounded-xl border bg-card p-3 transition-colors',
+								'flex items-center justify-between gap-2 rounded-xl border bg-card p-3 transition-colors',
 								selectedTripId === item.trip.id ? 'border-primary ring-2 ring-primary/20' : ''
 							]}
 							{...hold}
@@ -305,19 +287,20 @@
 								>
 									<BusIcon class="size-4" />
 								</div>
-								<div class="min-w-0">
+								<div class="min-w-0 flex-1">
 									<p class="truncate text-xs font-semibold">{item.bus?.label ?? item.trip.busId}</p>
 									<p class="truncate text-[11px] text-muted-foreground">
 										{preferences.language === 'ar'
 											? item.driver?.displayNameAr
 											: item.driver?.displayNameEn}
+										· {item.snapshot.speedKmh} km/h
 									</p>
 								</div>
 							</button>
 
-							<div class="flex shrink-0 items-center gap-1.5">
+							<div class="flex shrink-0 items-center gap-1">
 								<Badge variant="secondary" class="text-[10px] tabular-nums">
-									{item.trip.status} · {Math.round((item.position?.progress ?? 0) * 100)}%
+									{item.snapshot.status} · {progressPct}%
 								</Badge>
 								<Button
 									type="button"
@@ -366,13 +349,15 @@
 								class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums hover:text-foreground"
 								onclick={() => openStopDetails(stop.id, true)}
 							>
-								<ClockIcon class="size-3" />
+								<ClockIcon class="size-3 shrink-0" />
 								{#if !eta}
 									<span>—</span>
 								{:else if eta.passed}
 									<span>{t('urban.stopPassed')}</span>
-								{:else}
+								{:else if eta.etaAvailable && eta.etaMinutes !== null}
 									<span class="font-semibold text-primary">~{eta.etaMinutes}m</span>
+								{:else}
+									<span>{t('urban.etaPaused')}</span>
 								{/if}
 							</button>
 						</div>
@@ -381,19 +366,20 @@
 			</Card.Root>
 		</section>
 	{:else}
-		<div>
+		<div class="space-y-1">
 			<h1 class="text-lg font-bold tracking-tight">{t('urban.title')}</h1>
-			<p class="text-xs text-muted-foreground">{t('urban.selectLineHint')}</p>
+			<p class="text-xs leading-relaxed text-muted-foreground">{t('urban.selectLineHint')}</p>
 		</div>
 
-		<div class="flex gap-1.5">
+		<div class="flex flex-wrap gap-1.5">
 			<Button
 				type="button"
 				size="xs"
 				variant={!showAllCities ? 'default' : 'outline'}
+				class="max-w-full min-w-0"
 				onclick={() => (showAllCities = false)}
 			>
-				{t('urban.cityScope')} ({pickLocalized(selectedCity)})
+				<span class="truncate">{t('urban.cityScope')} ({pickLocalized(selectedCity)})</span>
 			</Button>
 			<Button
 				type="button"
@@ -419,7 +405,7 @@
 					<button
 						type="button"
 						onclick={() => openLine(line.id)}
-						class="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors outline-none hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+						class="flex w-full min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors outline-none hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						<span
 							class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
@@ -428,7 +414,7 @@
 							{line.code}
 						</span>
 						<div class="min-w-0 flex-1 space-y-0.5">
-							<div class="flex items-center gap-2">
+							<div class="flex flex-wrap items-center gap-1.5">
 								<span class="truncate text-sm font-semibold">{pickLocalized(line)}</span>
 								<Badge variant="outline" class="shrink-0 text-[10px]">
 									{statusLabel(line.status)}
@@ -449,24 +435,21 @@
 </div>
 
 <Dialog.Root bind:open={busDialogOpen}>
-	<Dialog.Content class="max-w-[380px] p-4">
+	<Dialog.Content class="max-h-[85dvh] max-w-[min(calc(100vw-2rem),380px)] overflow-y-auto p-4">
 		<Dialog.Header class="text-start">
 			<Dialog.Title class="text-base">{t('urban.busDetailsTitle')}</Dialog.Title>
 			<Dialog.Description class="text-xs">{t('app.simulated')}</Dialog.Description>
 		</Dialog.Header>
 		{#if inspectedBus}
-			{@const nextStop =
-				activeLineStops[
-					Math.min(activeLineStops.length - 1, (inspectedBus.position?.currentStopIndex ?? 0) + 1)
-				]}
+			{@const nextStop = activeLineStops[inspectedBus.snapshot.nextStopIndex]}
 			<div class="space-y-2.5 text-xs">
-				<div class="flex justify-between gap-2 border-b pb-2">
+				<div class="flex flex-wrap justify-between gap-2 border-b pb-2">
 					<span class="text-muted-foreground">{t('urban.vehicleLabel')}</span>
-					<span class="font-semibold">
+					<span class="min-w-0 text-end font-semibold break-words">
 						{inspectedBus.bus?.label} · {inspectedBus.bus?.model}
 					</span>
 				</div>
-				<div class="flex justify-between gap-2 border-b pb-2">
+				<div class="flex flex-wrap justify-between gap-2 border-b pb-2">
 					<span class="text-muted-foreground">{t('urban.driverLabel')}</span>
 					<span class="font-semibold">
 						{preferences.language === 'ar'
@@ -482,16 +465,24 @@
 				</div>
 				<div class="flex justify-between gap-2 border-b pb-2">
 					<span class="text-muted-foreground">{t('urban.statusLabel')}</span>
-					<Badge variant="secondary" class="text-[10px]">{inspectedBus.trip.status}</Badge>
+					<Badge variant="secondary" class="text-[10px]">{inspectedBus.snapshot.status}</Badge>
+				</div>
+				<div class="flex justify-between gap-2 border-b pb-2">
+					<span class="text-muted-foreground">{t('urban.speedLabel')}</span>
+					<span class="inline-flex items-center gap-1 font-semibold tabular-nums">
+						<CompassIcon class="size-3.5 text-primary" />
+						{inspectedBus.snapshot.speedKmh} km/h ({Math.round(inspectedBus.snapshot.bearingDeg)}°)
+					</span>
 				</div>
 				<div class="flex justify-between gap-2 border-b pb-2">
 					<span class="text-muted-foreground">{t('urban.progressLabel')}</span>
 					<span class="font-semibold tabular-nums">
-						{Math.round((inspectedBus.position?.progress ?? 0) * 100)}%
+						{Math.round(inspectedBus.snapshot.progress * 100)}% ({inspectedBus.snapshot.travelledKm}
+						/ {inspectedBus.snapshot.totalKm} km)
 					</span>
 				</div>
 				{#if nextStop}
-					<div class="flex justify-between gap-2">
+					<div class="flex flex-wrap justify-between gap-2">
 						<span class="text-muted-foreground">{t('urban.nextStopLabel')}</span>
 						<span class="font-semibold">{pickLocalized(nextStop)}</span>
 					</div>
@@ -502,7 +493,7 @@
 </Dialog.Root>
 
 <Dialog.Root bind:open={stopDialogOpen}>
-	<Dialog.Content class="max-w-[380px] p-4">
+	<Dialog.Content class="max-h-[85dvh] max-w-[min(calc(100vw-2rem),380px)] overflow-y-auto p-4">
 		<Dialog.Header class="text-start">
 			<Dialog.Title class="text-base">{t('urban.stopDetailsTitle')}</Dialog.Title>
 			<Dialog.Description class="text-xs">
@@ -533,11 +524,19 @@
 						</span>
 					</div>
 					<div class="flex items-center justify-between gap-2">
+						<span class="text-muted-foreground">{t('urban.remainingKm')}</span>
+						<span class="font-semibold tabular-nums">{inspectedStopEta.remainingKm} km</span>
+					</div>
+					<div class="flex items-center justify-between gap-2">
 						<span class="text-muted-foreground">{t('urban.stopDetailsTitle')}</span>
-						<Badge class="tabular-nums">
-							~{inspectedStopEta.etaMinutes}
-							{t('urban.etaMinutes')}
-						</Badge>
+						{#if inspectedStopEta.etaAvailable && inspectedStopEta.etaMinutes !== null}
+							<Badge class="tabular-nums">
+								~{inspectedStopEta.etaMinutes}
+								{t('urban.etaMinutes')}
+							</Badge>
+						{:else}
+							<Badge variant="outline">{t('urban.etaUnavailable')}</Badge>
+						{/if}
 					</div>
 				</div>
 			{/if}
