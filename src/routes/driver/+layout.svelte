@@ -1,6 +1,7 @@
 <script>
 	import NavigationIcon from '@lucide/svelte/icons/navigation';
 	import IdCardIcon from '@lucide/svelte/icons/id-card';
+	import AppFooter from '#lib/components/shell/AppFooter.svelte';
 	import AppHeader from '#lib/components/shell/AppHeader.svelte';
 	import BottomNav from '#lib/components/shell/BottomNav.svelte';
 	import { t } from '#lib/stores/preferences.svelte.js';
@@ -32,6 +33,7 @@
 
 <main class="flex flex-1 flex-col gap-4 p-4">
 	{@render children()}
+	<AppFooter />
 </main>
 
 <BottomNav items={navItems} />

@@ -3,6 +3,7 @@
 	import MapPinPlusIcon from '@lucide/svelte/icons/map-pin-plus';
 	import TruckIcon from '@lucide/svelte/icons/truck';
 	import ActivityIcon from '@lucide/svelte/icons/activity';
+	import AppFooter from '#lib/components/shell/AppFooter.svelte';
 	import AppHeader from '#lib/components/shell/AppHeader.svelte';
 	import BottomNav from '#lib/components/shell/BottomNav.svelte';
 	import { t } from '#lib/stores/preferences.svelte.js';
@@ -39,6 +40,7 @@
 
 <main class="flex flex-1 flex-col gap-4 p-4">
 	{@render children()}
+	<AppFooter />
 </main>
 
 <BottomNav items={navItems} />
