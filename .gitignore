@@ -22,3 +22,7 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Private planning and implementation documentation (kept locally outside public repo)
+/SUTRAF-Replanned-Documentation/
+
