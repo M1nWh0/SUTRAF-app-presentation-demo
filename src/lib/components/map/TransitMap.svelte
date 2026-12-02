@@ -92,6 +92,10 @@
 	let longPressTimer = null;
 	let longPressTriggered = false;
 	let lastRouteKey = '';
+	let lastRouteSyncKey = '';
+	let lastShapingSyncKey = '';
+	let lastStopsSyncKey = '';
+	let lastBusesSyncKey = '';
 	let lastFocusTrigger = 0;
 
 	/** Build crisp north-pointing white chevron RGBA sprite for bus direction overlays. */
@@ -127,6 +131,40 @@
 				.join('|');
 		}
 		return `${routeCoordinates.length}:${routeCoordinates[0]?.join(',') ?? ''}:${routeCoordinates[routeCoordinates.length - 1]?.join(',') ?? ''}`;
+	}
+
+	function computeRouteSyncSignature() {
+		if (routes.length > 0) {
+			return routes
+				.map(
+					(r) =>
+						`${r.id}:${r.selected !== false ? 1 : 0}:${r.color || routeColor}:${r.coordinates.length}:${r.coordinates[0]?.[0] ?? ''},${r.coordinates[0]?.[1] ?? ''}`
+				)
+				.join('|');
+		}
+		return `${routeColor}:${routeCoordinates.length}:${routeCoordinates[0]?.join(',') ?? ''}:${routeCoordinates[routeCoordinates.length - 1]?.join(',') ?? ''}`;
+	}
+
+	function computeShapingSignature() {
+		return shapingPoints.map((c) => `${c[0]},${c[1]}`).join('|');
+	}
+
+	function computeStopsSignature() {
+		return stops
+			.map(
+				(s) =>
+					`${s.id}:${s.label}:${s.selected ? 1 : 0}:${s.isTerminal ? 1 : 0}:${s.coordinates[0]},${s.coordinates[1]}`
+			)
+			.join('|');
+	}
+
+	function computeBusesSignature() {
+		return buses
+			.map(
+				(b) =>
+					`${b.tripId}:${b.label}:${b.status ?? 'Running'}:${b.bearingDeg ?? 0}:${b.selected ? 1 : 0}:${b.coordinates[0]},${b.coordinates[1]}`
+			)
+			.join('|');
 	}
 
 	function supportsWebGL() {
@@ -255,30 +293,44 @@
 		});
 	}
 
-	function syncSources() {
+	/**
+	 * @param {{ routeSyncKey: string, shapingSyncKey: string, stopsSyncKey: string, busesSyncKey: string }} keys
+	 */
+	function syncSources({ routeSyncKey, shapingSyncKey, stopsSyncKey, busesSyncKey }) {
 		if (!map || !mapReady) return;
-		const routeSrc = map.getSource('sutraf-route');
-		const shapingSrc = map.getSource('sutraf-shaping');
-		const stopsSrc = map.getSource('sutraf-stops');
-		const busesSrc = map.getSource('sutraf-buses');
-		if (routeSrc) routeSrc.setData(buildRouteGeoJson());
-		if (shapingSrc) shapingSrc.setData(buildShapingGeoJson());
-		if (stopsSrc) stopsSrc.setData(buildStopsGeoJson());
-		if (busesSrc) busesSrc.setData(buildBusesGeoJson());
+		if (routeSyncKey !== lastRouteSyncKey) {
+			lastRouteSyncKey = routeSyncKey;
+			const routeSrc = map.getSource('sutraf-route');
+			if (routeSrc) routeSrc.setData(buildRouteGeoJson());
+		}
+		if (shapingSyncKey !== lastShapingSyncKey) {
+			lastShapingSyncKey = shapingSyncKey;
+			const shapingSrc = map.getSource('sutraf-shaping');
+			if (shapingSrc) shapingSrc.setData(buildShapingGeoJson());
+		}
+		if (stopsSyncKey !== lastStopsSyncKey) {
+			lastStopsSyncKey = stopsSyncKey;
+			const stopsSrc = map.getSource('sutraf-stops');
+			if (stopsSrc) stopsSrc.setData(buildStopsGeoJson());
+		}
+		if (busesSyncKey !== lastBusesSyncKey) {
+			lastBusesSyncKey = busesSyncKey;
+			const busesSrc = map.getSource('sutraf-buses');
+			if (busesSrc) busesSrc.setData(buildBusesGeoJson());
+		}
 	}
 
 	$effect(() => {
 		// Track reactive inputs so overlays update in-place without rebuilding the map.
 		const routeKey = computeGeometrySignature();
-		void routes;
-		void routeColor;
-		void stops;
-		void shapingPoints;
-		void buses;
+		const routeSyncKey = computeRouteSyncSignature();
+		const shapingSyncKey = computeShapingSignature();
+		const stopsSyncKey = computeStopsSignature();
+		const busesSyncKey = computeBusesSignature();
 		const trigger = focusTrigger;
 		const targetCoord = focusCoordinates;
 		if (!mapReady) return;
-		syncSources();
+		syncSources({ routeSyncKey, shapingSyncKey, stopsSyncKey, busesSyncKey });
 		if (routeKey !== lastRouteKey) {
 			lastRouteKey = routeKey;
 			fitToContent();
@@ -558,9 +610,13 @@
 				});
 
 				currentZoom = instance.getZoom();
+				lastRouteKey = computeGeometrySignature();
+				lastRouteSyncKey = computeRouteSyncSignature();
+				lastShapingSyncKey = computeShapingSignature();
+				lastStopsSyncKey = computeStopsSignature();
+				lastBusesSyncKey = computeBusesSignature();
 				mapReady = true;
 				loading = false;
-				lastRouteKey = computeGeometrySignature();
 				fitToContent();
 			});
 

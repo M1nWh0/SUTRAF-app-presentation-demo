@@ -1,6 +1,6 @@
 import { createLineString } from '#lib/domain/models.js';
 import { isValidCoordinates } from '#lib/domain/validation.js';
-import { measurePolyline } from '#lib/domain/geometry.js';
+import { haversineKm, measurePolyline } from '#lib/domain/geometry.js';
 
 export const DEFAULT_OSRM_BASE_URL = 'https://router.project-osrm.org';
 
@@ -205,4 +205,38 @@ export function buildSchematicRouteFallback(waypoints) {
 		distanceKm,
 		geometrySource: 'schematic'
 	};
+}
+
+/**
+ * Combine ordered stop coordinates with optional intermediate shaping points
+ * by inserting each shaping point into the stop-to-stop segment minimizing detour.
+ * Preserves ordered stops strictly while letting Admin place intermediate highway bends.
+ *
+ * @param {[number, number][]} stopCoordinates
+ * @param {[number, number][]} [shapingPoints]
+ * @returns {[number, number][]}
+ */
+export function buildWaypointsWithShaping(stopCoordinates, shapingPoints = []) {
+	const stops = Array.isArray(stopCoordinates) ? stopCoordinates.filter(isValidCoordinates) : [];
+	const shaping = Array.isArray(shapingPoints) ? shapingPoints.filter(isValidCoordinates) : [];
+	if (stops.length < 2 || shaping.length === 0) return stops.map((pt) => [...pt]);
+
+	/** @type {[number, number][]} */
+	const chain = stops.map((pt) => [pt[0], pt[1]]);
+	for (const pt of shaping) {
+		let bestIdx = chain.length - 1;
+		let bestDelta = Infinity;
+		for (let i = 0; i < chain.length - 1; i++) {
+			const detour =
+				haversineKm(chain[i], pt) +
+				haversineKm(pt, chain[i + 1]) -
+				haversineKm(chain[i], chain[i + 1]);
+			if (detour < bestDelta) {
+				bestDelta = detour;
+				bestIdx = i + 1;
+			}
+		}
+		chain.splice(bestIdx, 0, [pt[0], pt[1]]);
+	}
+	return chain;
 }

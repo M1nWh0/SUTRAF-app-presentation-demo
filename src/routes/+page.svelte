@@ -54,7 +54,7 @@
 		<p class="text-sm leading-relaxed text-muted-foreground">{t('landing.heroBody')}</p>
 	</section>
 
-	<section aria-label={t('landing.heroTitle')} class="grid gap-3">
+	<section aria-label={t('landing.heroTitle')} class="grid grid-cols-1 gap-3">
 		{#each DEMO_ACCOUNTS as account (account.id)}
 			{@const Icon = roleIcons[account.role]}
 			<a
@@ -67,11 +67,11 @@
 					<Icon class="size-5" />
 				</div>
 				<div class="min-w-0 flex-1 space-y-0.5">
-					<div class="flex items-center gap-2">
+					<div class="flex flex-wrap items-center gap-1.5">
 						<span class="text-sm font-semibold">{t(account.titleKey)}</span>
-						<Badge variant="outline" class="text-[10px]">{t(account.badgeKey)}</Badge>
+						<Badge variant="outline" class="shrink-0 text-[10px]">{t(account.badgeKey)}</Badge>
 					</div>
-					<p class="text-xs leading-snug text-muted-foreground">
+					<p class="text-xs leading-snug break-words text-muted-foreground">
 						{t(account.descriptionKey)}
 					</p>
 				</div>

@@ -35,7 +35,7 @@
 		{#each items as item (item.href)}
 			{@const active = isActive(item)}
 			{@const Icon = item.icon}
-			<li>
+			<li class="min-w-0">
 				<a
 					href={resolve(item.href)}
 					aria-current={active ? 'page' : undefined}

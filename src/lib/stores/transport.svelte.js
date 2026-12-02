@@ -8,8 +8,12 @@ const browser = typeof window !== 'undefined';
  * SSR-safe: initializes with seed data on the server and syncs on client mount.
  */
 class TransportStore {
-	/** @type {import('#lib/domain/models.js').TransportDataset} */
-	dataset = $state(transportService.getDataset());
+	/**
+	 * Raw state avoids wrapping thousands of static OSRM coordinates in deep Svelte proxies;
+	 * every mutation replaces `dataset` with a fresh cloned snapshot.
+	 * @type {import('#lib/domain/models.js').TransportDataset}
+	 */
+	dataset = $state.raw(transportService.getDataset());
 	/** @type {number} */
 	nowMs = $state(Date.now());
 	/** @type {boolean} */

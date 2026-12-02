@@ -29,8 +29,8 @@
 	<h1 class="text-lg font-bold tracking-tight">{t('driver.profileTitle')}</h1>
 
 	{#if driver}
-		<Card.Root>
-			<Card.Content class="flex items-center gap-3 py-4">
+		<Card.Root class="py-0">
+			<Card.Content class="min-w-0 flex-row items-center gap-3 py-4">
 				<div
 					class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
 				>
@@ -47,23 +47,23 @@
 
 		<Card.Root>
 			<Card.Content class="space-y-3 py-4 text-xs">
-				<div class="flex items-center justify-between gap-2 border-b pb-2.5">
+				<div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
 					<span class="inline-flex items-center gap-1.5 text-muted-foreground">
-						<PhoneIcon class="size-3.5" />
+						<PhoneIcon class="size-3.5 shrink-0" />
 						{t('driver.contactLabel')}
 					</span>
-					<span class="font-medium">{driver.contactLabel}</span>
+					<span class="min-w-0 text-end font-medium break-words">{driver.contactLabel}</span>
 				</div>
-				<div class="flex items-center justify-between gap-2 border-b pb-2.5">
+				<div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
 					<span class="inline-flex items-center gap-1.5 text-muted-foreground">
-						<IdCardIcon class="size-3.5" />
+						<IdCardIcon class="size-3.5 shrink-0" />
 						{t('driver.licenseLabel')}
 					</span>
-					<span class="font-medium">{driver.licenseCategory}</span>
+					<span class="min-w-0 text-end font-medium break-words">{driver.licenseCategory}</span>
 				</div>
-				<div class="flex items-center justify-between gap-2">
+				<div class="flex flex-wrap items-center justify-between gap-2">
 					<span class="inline-flex items-center gap-1.5 text-muted-foreground">
-						<BusIcon class="size-3.5" />
+						<BusIcon class="size-3.5 shrink-0" />
 						{t('driver.assignedCount')}
 					</span>
 					<span class="font-semibold tabular-nums">{assignedTrips.length}</span>

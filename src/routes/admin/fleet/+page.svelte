@@ -2,6 +2,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import AdminPageHeader from '#lib/components/shell/AdminPageHeader.svelte';
 	import ConfirmDialog from '#lib/components/shell/ConfirmDialog.svelte';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -9,8 +10,17 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		DEFAULT_INTERCITY_SPEED_KMH,
+		DEFAULT_URBAN_SPEED_KMH,
+		MAX_SIMULATION_SPEED_KMH,
+		MIN_SIMULATION_SPEED_KMH
+	} from '#lib/domain/simulation.js';
 	import { preferences, pickLocalized, t } from '#lib/stores/preferences.svelte.js';
 	import { transportStore } from '#lib/stores/transport.svelte.js';
+
+	const selectClass =
+		'flex h-9 w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 	let activeTab = $state('buses');
 	let formError = $state('');
@@ -49,6 +59,7 @@
 	let tripOperator = $state('SUTRAF Demo');
 	let tripDeparture = $state('09:30');
 	let tripSeats = $state('35');
+	let tripSpeedKmh = $state(String(DEFAULT_URBAN_SPEED_KMH));
 	let tripStatus = $state(/** @type {import('#lib/domain/models.js').TripStatus} */ ('Scheduled'));
 	let tripStopTimes = $state(/** @type {import('#lib/domain/models.js').StopTime[]} */ ([]));
 
@@ -190,6 +201,7 @@
 		tripOperator = 'SUTRAF Demo';
 		tripDeparture = '09:30';
 		tripSeats = String(transportStore.dataset.buses[0]?.capacity ?? 40);
+		tripSpeedKmh = String(DEFAULT_URBAN_SPEED_KMH);
 		tripStatus = 'Scheduled';
 		syncStopTimesFromRoute('urban', tripRouteId);
 	}
@@ -206,6 +218,7 @@
 		tripOperator = trip.operatorName;
 		tripDeparture = trip.departureTime;
 		tripSeats = String(trip.availableSeats);
+		tripSpeedKmh = String(trip.speedKmh ?? DEFAULT_URBAN_SPEED_KMH);
 		tripStatus = trip.status;
 		tripStopTimes = trip.stopTimes.map((st) => ({ ...st }));
 	}
@@ -224,6 +237,7 @@
 				departureTime: tripDeparture.trim() || '09:00',
 				stopTimes: tripStopTimes,
 				availableSeats: Number(tripSeats),
+				speedKmh: Number(tripSpeedKmh) || undefined,
 				status: tripStatus
 			});
 			editingTrip = false;
@@ -258,12 +272,12 @@
 </script>
 
 <div class="space-y-4">
-	<h1 class="text-lg font-bold tracking-tight">{t('admin.fleetTitle')}</h1>
+	<AdminPageHeader title={t('admin.fleetTitle')} subtitle={t('admin.overviewSubtitle')} />
 
 	{#if formError}
 		<p
 			role="alert"
-			class="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+			class="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium break-words text-destructive"
 		>
 			{formError}
 		</p>
@@ -271,7 +285,7 @@
 	{#if formSuccess}
 		<p
 			role="status"
-			class="rounded-xl border border-primary/30 bg-primary/10 p-2.5 text-xs font-medium text-primary"
+			class="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs font-medium break-words text-primary"
 		>
 			{formSuccess}
 		</p>
@@ -279,9 +293,15 @@
 
 	<Tabs.Root bind:value={activeTab}>
 		<Tabs.List class="grid w-full grid-cols-3">
-			<Tabs.Trigger value="buses" class="text-xs">{t('admin.tabBuses')}</Tabs.Trigger>
-			<Tabs.Trigger value="drivers" class="text-xs">{t('admin.tabDrivers')}</Tabs.Trigger>
-			<Tabs.Trigger value="trips" class="text-xs">{t('admin.tabTrips')}</Tabs.Trigger>
+			<Tabs.Trigger value="buses" class="min-w-0 px-1.5 text-[11px] sm:text-xs">
+				<span class="truncate">{t('admin.tabBuses')}</span>
+			</Tabs.Trigger>
+			<Tabs.Trigger value="drivers" class="min-w-0 px-1.5 text-[11px] sm:text-xs">
+				<span class="truncate">{t('admin.tabDrivers')}</span>
+			</Tabs.Trigger>
+			<Tabs.Trigger value="trips" class="min-w-0 px-1.5 text-[11px] sm:text-xs">
+				<span class="truncate">{t('admin.tabTrips')}</span>
+			</Tabs.Trigger>
 		</Tabs.List>
 
 		<!-- BUSES -->
@@ -289,13 +309,13 @@
 			{#if editingBus}
 				<Card.Root>
 					<Card.Content class="py-4">
-						<form onsubmit={handleSaveBus} class="space-y-3 text-xs">
+						<form onsubmit={handleSaveBus} class="space-y-3.5 text-xs">
 							<div class="space-y-1">
 								<Label class="text-[11px]">{t('admin.busLabel')}</Label>
 								<Input
 									bind:value={busLabel}
 									placeholder="STF-405 (16)"
-									class="h-8 text-xs"
+									class="h-9 text-xs"
 									required
 								/>
 							</div>
@@ -304,27 +324,24 @@
 								<Input
 									bind:value={busModel}
 									placeholder="Yutong City 12m"
-									class="h-8 text-xs"
+									class="h-9 text-xs"
 									required
 								/>
 							</div>
-							<div class="grid grid-cols-2 gap-2">
-								<div class="space-y-1">
+							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.busCapacity')}</Label>
 									<Input
 										type="number"
 										min="1"
 										bind:value={busCapacity}
-										class="h-8 text-xs"
+										class="h-9 text-xs"
 										required
 									/>
 								</div>
-								<div class="space-y-1">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.statusLabel')}</Label>
-									<select
-										bind:value={busStatus}
-										class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-									>
+									<select bind:value={busStatus} class={selectClass}>
 										<option value="active">active</option>
 										<option value="idle">idle</option>
 										<option value="maintenance">maintenance</option>
@@ -333,7 +350,7 @@
 							</div>
 							<div class="space-y-1">
 								<Label class="text-[11px]">{t('admin.busNotes')}</Label>
-								<Input bind:value={busNotes} class="h-8 text-xs" />
+								<Input bind:value={busNotes} class="h-9 text-xs" />
 							</div>
 							<div class="flex gap-2">
 								<Button
@@ -355,16 +372,16 @@
 					<PlusIcon class="size-4" />
 					<span>{t('admin.createButton')}</span>
 				</Button>
-				<div class="grid gap-2">
+				<div class="grid grid-cols-1 gap-2.5">
 					{#each transportStore.dataset.buses as bus (bus.id)}
-						<Card.Root class="py-2.5">
-							<Card.Content class="flex items-center justify-between gap-2 px-3 py-0">
-								<div class="min-w-0">
-									<div class="flex items-center gap-1.5">
-										<p class="truncate text-xs font-semibold">{bus.label}</p>
-										<Badge variant="outline" class="text-[10px]">{bus.status}</Badge>
+						<Card.Root class="min-w-0 py-3">
+							<Card.Content class="min-w-0 flex-row items-start justify-between gap-2 px-3.5 py-0">
+								<div class="min-w-0 flex-1 space-y-1">
+									<div class="flex flex-wrap items-center gap-1.5">
+										<p class="text-xs font-semibold break-words">{bus.label}</p>
+										<Badge variant="outline" class="shrink-0 text-[10px]">{bus.status}</Badge>
 									</div>
-									<p class="truncate text-[11px] text-muted-foreground tabular-nums">
+									<p class="text-[11px] break-words text-muted-foreground tabular-nums">
 										{bus.model} · {bus.capacity} seats
 									</p>
 								</div>
@@ -374,6 +391,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => startEditBus(bus)}
+										aria-label={t('admin.editButton')}
 									>
 										<PencilIcon class="size-3.5" />
 									</Button>
@@ -382,6 +400,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => requestDelete('bus', bus.id)}
+										aria-label={t('admin.deleteButton')}
 									>
 										<Trash2Icon class="size-3.5 text-destructive" />
 									</Button>
@@ -398,20 +417,20 @@
 			{#if editingDriver}
 				<Card.Root>
 					<Card.Content class="py-4">
-						<form onsubmit={handleSaveDriver} class="space-y-3 text-xs">
-							<div class="grid grid-cols-3 gap-2">
-								<div class="col-span-2 space-y-1">
+						<form onsubmit={handleSaveDriver} class="space-y-3.5 text-xs">
+							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-3">
+								<div class="min-w-0 space-y-1 min-[360px]:col-span-2">
 									<Label class="text-[11px]">{t('admin.driverNameEn')}</Label>
 									<Input
 										bind:value={driverNameEn}
 										placeholder="Amine Ziani (Demo)"
-										class="h-8 text-xs"
+										class="h-9 text-xs"
 										required
 									/>
 								</div>
-								<div class="space-y-1">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.driverAvatar')}</Label>
-									<Input bind:value={driverAvatar} maxlength={2} class="h-8 text-xs" />
+									<Input bind:value={driverAvatar} maxlength={2} class="h-9 text-xs" />
 								</div>
 							</div>
 							<div class="space-y-1">
@@ -419,16 +438,16 @@
 								<Input
 									bind:value={driverNameAr}
 									placeholder="أمين زياني (تجريبي)"
-									class="h-8 text-xs"
+									class="h-9 text-xs"
 								/>
 							</div>
 							<div class="space-y-1">
 								<Label class="text-[11px]">{t('admin.driverContact')}</Label>
-								<Input bind:value={driverContact} class="h-8 text-xs" required />
+								<Input bind:value={driverContact} class="h-9 text-xs" required />
 							</div>
 							<div class="space-y-1">
 								<Label class="text-[11px]">{t('admin.driverLicense')}</Label>
-								<Input bind:value={driverLicense} class="h-8 text-xs" />
+								<Input bind:value={driverLicense} class="h-9 text-xs" />
 							</div>
 							<div class="flex gap-2">
 								<Button
@@ -450,17 +469,17 @@
 					<PlusIcon class="size-4" />
 					<span>{t('admin.createButton')}</span>
 				</Button>
-				<div class="grid gap-2">
+				<div class="grid grid-cols-1 gap-2.5">
 					{#each transportStore.dataset.drivers as drv (drv.id)}
-						<Card.Root class="py-2.5">
-							<Card.Content class="flex items-center justify-between gap-2 px-3 py-0">
-								<div class="flex min-w-0 items-center gap-2.5">
+						<Card.Root class="min-w-0 py-3">
+							<Card.Content class="min-w-0 flex-row items-start justify-between gap-2 px-3.5 py-0">
+								<div class="flex min-w-0 flex-1 items-center gap-2.5">
 									<span
-										class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[11px] font-bold text-primary"
+										class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[11px] font-bold text-primary"
 									>
 										{drv.avatar}
 									</span>
-									<div class="min-w-0">
+									<div class="min-w-0 flex-1 space-y-0.5">
 										<p class="truncate text-xs font-semibold">
 											{preferences.language === 'ar' ? drv.displayNameAr : drv.displayNameEn}
 										</p>
@@ -473,6 +492,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => startEditDriver(drv)}
+										aria-label={t('admin.editButton')}
 									>
 										<PencilIcon class="size-3.5" />
 									</Button>
@@ -481,6 +501,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => requestDelete('driver', drv.id)}
+										aria-label={t('admin.deleteButton')}
 									>
 										<Trash2Icon class="size-3.5 text-destructive" />
 									</Button>
@@ -497,9 +518,9 @@
 			{#if editingTrip}
 				<Card.Root>
 					<Card.Content class="py-4">
-						<form onsubmit={handleSaveTrip} class="space-y-3 text-xs">
-							<div class="grid grid-cols-2 gap-2">
-								<div class="space-y-1">
+						<form onsubmit={handleSaveTrip} class="space-y-3.5 text-xs">
+							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripRouteType')}</Label>
 									<select
 										bind:value={tripRouteType}
@@ -509,20 +530,24 @@
 													? transportStore.dataset.urbanLines
 													: transportStore.dataset.intercityRoutes;
 											tripRouteId = list[0]?.id ?? '';
+											if (!tripId) {
+												tripSpeedKmh = String(
+													tripRouteType === 'intercity'
+														? DEFAULT_INTERCITY_SPEED_KMH
+														: DEFAULT_URBAN_SPEED_KMH
+												);
+											}
 											syncStopTimesFromRoute(tripRouteType, tripRouteId);
 										}}
-										class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+										class={selectClass}
 									>
 										<option value="urban">urban</option>
 										<option value="intercity">intercity</option>
 									</select>
 								</div>
-								<div class="space-y-1">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.statusLabel')}</Label>
-									<select
-										bind:value={tripStatus}
-										class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-									>
+									<select bind:value={tripStatus} class={selectClass}>
 										<option value="Scheduled">Scheduled</option>
 										<option value="Running">Running</option>
 										<option value="Paused">Paused</option>
@@ -537,7 +562,7 @@
 								<select
 									bind:value={tripRouteId}
 									onchange={() => syncStopTimesFromRoute(tripRouteType, tripRouteId)}
-									class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+									class={selectClass}
 								>
 									{#each availableRoutes as route (route.id)}
 										<option value={route.id}>{pickLocalized(route)}</option>
@@ -545,24 +570,18 @@
 								</select>
 							</div>
 
-							<div class="grid grid-cols-2 gap-2">
-								<div class="space-y-1">
+							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripBus')}</Label>
-									<select
-										bind:value={tripBusId}
-										class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-									>
+									<select bind:value={tripBusId} class={selectClass}>
 										{#each transportStore.dataset.buses as bus (bus.id)}
 											<option value={bus.id}>{bus.label}</option>
 										{/each}
 									</select>
 								</div>
-								<div class="space-y-1">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripDriver')}</Label>
-									<select
-										bind:value={tripDriverId}
-										class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-									>
+									<select bind:value={tripDriverId} class={selectClass}>
 										{#each transportStore.dataset.drivers as drv (drv.id)}
 											<option value={drv.id}>
 												{preferences.language === 'ar' ? drv.displayNameAr : drv.displayNameEn}
@@ -572,40 +591,54 @@
 								</div>
 							</div>
 
-							<div class="grid grid-cols-3 gap-2">
-								<div class="col-span-1 space-y-1">
+							<div class="grid grid-cols-2 gap-2.5">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripDeparture')}</Label>
-									<Input bind:value={tripDeparture} class="h-8 text-xs" />
+									<Input bind:value={tripDeparture} class="h-9 text-xs" />
 								</div>
-								<div class="col-span-1 space-y-1">
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripSeats')}</Label>
-									<Input type="number" min="0" bind:value={tripSeats} class="h-8 text-xs" />
+									<Input type="number" min="0" bind:value={tripSeats} class="h-9 text-xs" />
 								</div>
-								<div class="col-span-1 space-y-1">
+								<div class="min-w-0 space-y-1">
+									<Label class="text-[11px]">{t('admin.speedKmh')}</Label>
+									<Input
+										type="number"
+										min={MIN_SIMULATION_SPEED_KMH}
+										max={MAX_SIMULATION_SPEED_KMH}
+										bind:value={tripSpeedKmh}
+										class="h-9 text-xs"
+									/>
+								</div>
+								<div class="min-w-0 space-y-1">
 									<Label class="text-[11px]">{t('admin.tripOperator')}</Label>
-									<Input bind:value={tripOperator} class="h-8 text-xs" />
+									<Input bind:value={tripOperator} class="h-9 text-xs" />
 								</div>
 							</div>
 
 							{#if tripStopTimes.length > 0}
-								<div class="space-y-2 rounded-xl border p-2.5">
+								<div class="space-y-2 rounded-xl border p-3">
 									<p class="font-semibold">{t('admin.stopTimesTitle')}</p>
-									<div class="space-y-1.5">
+									<div class="space-y-2">
 										{#each tripStopTimes as st, i (st.stopId)}
-											<div class="grid grid-cols-3 items-center gap-1.5">
-												<span class="truncate text-[11px] font-medium">
+											<div
+												class="grid grid-cols-1 items-center gap-1.5 border-b pb-2 last:border-b-0 last:pb-0 min-[380px]:grid-cols-[minmax(0,1fr)_80px_80px]"
+											>
+												<span class="min-w-0 truncate text-[11px] font-medium">
 													{i + 1}. {pickLocalized(stopMap.get(st.stopId))}
 												</span>
-												<Input
-													bind:value={st.plannedArrival}
-													placeholder={t('admin.arrivalTime')}
-													class="h-7 text-[11px]"
-												/>
-												<Input
-													bind:value={st.plannedDeparture}
-													placeholder={t('admin.departureTime')}
-													class="h-7 text-[11px]"
-												/>
+												<div class="grid grid-cols-2 gap-1.5 min-[380px]:contents">
+													<Input
+														bind:value={st.plannedArrival}
+														placeholder={t('admin.arrivalTime')}
+														class="h-8 text-[11px]"
+													/>
+													<Input
+														bind:value={st.plannedDeparture}
+														placeholder={t('admin.departureTime')}
+														class="h-8 text-[11px]"
+													/>
+												</div>
 											</div>
 										{/each}
 									</div>
@@ -632,7 +665,7 @@
 					<PlusIcon class="size-4" />
 					<span>{t('admin.createButton')}</span>
 				</Button>
-				<div class="grid gap-2">
+				<div class="grid grid-cols-1 gap-2.5">
 					{#each transportStore.dataset.trips as trip (trip.id)}
 						{@const route =
 							trip.routeType === 'urban'
@@ -640,17 +673,17 @@
 								: intercityMap.get(trip.routeId)}
 						{@const bus = busMap.get(trip.busId)}
 						{@const driver = driverMap.get(trip.driverId)}
-						<Card.Root class="py-2.5">
-							<Card.Content class="flex items-center justify-between gap-2 px-3 py-0">
-								<div class="min-w-0">
-									<div class="flex items-center gap-1.5">
-										<p class="truncate text-xs font-semibold">
+						<Card.Root class="min-w-0 py-3">
+							<Card.Content class="min-w-0 flex-row items-start justify-between gap-2 px-3.5 py-0">
+								<div class="min-w-0 flex-1 space-y-1">
+									<div class="flex flex-wrap items-center gap-1.5">
+										<p class="text-xs font-semibold break-words">
 											{pickLocalized(route) || trip.routeId}
 										</p>
-										<Badge variant="outline" class="text-[10px]">{trip.status}</Badge>
+										<Badge variant="outline" class="shrink-0 text-[10px]">{trip.status}</Badge>
 									</div>
-									<p class="truncate text-[11px] text-muted-foreground tabular-nums">
-										{trip.departureTime} · {bus?.label} ·
+									<p class="text-[11px] break-words text-muted-foreground tabular-nums">
+										{trip.departureTime} · {bus?.label} · {trip.speedKmh} km/h ·
 										{preferences.language === 'ar' ? driver?.displayNameAr : driver?.displayNameEn}
 									</p>
 								</div>
@@ -660,6 +693,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => startEditTrip(trip)}
+										aria-label={t('admin.editButton')}
 									>
 										<PencilIcon class="size-3.5" />
 									</Button>
@@ -668,6 +702,7 @@
 										size="icon-xs"
 										variant="ghost"
 										onclick={() => requestDelete('trip', trip.id)}
+										aria-label={t('admin.deleteButton')}
 									>
 										<Trash2Icon class="size-3.5 text-destructive" />
 									</Button>

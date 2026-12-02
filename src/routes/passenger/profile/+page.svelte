@@ -35,8 +35,8 @@
 <div class="space-y-4">
 	<h1 class="text-lg font-bold tracking-tight">{t('profile.title')}</h1>
 
-	<Card.Root>
-		<Card.Content class="flex items-center gap-3 py-4">
+	<Card.Root class="py-0">
+		<Card.Content class="min-w-0 flex-row items-center gap-3 py-4">
 			<div
 				class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary"
 			>
@@ -54,9 +54,9 @@
 			<Card.Title class="text-sm">{t('settings.appearance')}</Card.Title>
 		</Card.Header>
 		<Card.Content class="space-y-3">
-			<div class="flex items-center justify-between gap-2">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="text-xs font-medium">{t('settings.theme')}</span>
-				<div class="flex gap-1.5">
+				<div class="flex flex-wrap gap-1.5">
 					<Button
 						size="xs"
 						variant={mode.current === 'light' ? 'default' : 'outline'}
@@ -74,9 +74,9 @@
 				</div>
 			</div>
 
-			<div class="flex items-center justify-between gap-2">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="text-xs font-medium">{t('settings.language')}</span>
-				<div class="flex gap-1.5">
+				<div class="flex flex-wrap gap-1.5">
 					<Button
 						size="xs"
 						variant={preferences.language === 'en' ? 'default' : 'outline'}
@@ -103,8 +103,8 @@
 				<Badge variant="outline" class="text-[10px]">{locationStatusText}</Badge>
 			</div>
 		</Card.Header>
-		<Card.Content class="flex items-center justify-between gap-3">
-			<div class="flex min-w-0 items-center gap-2">
+		<Card.Content class="min-w-0 flex-row flex-wrap items-center justify-between gap-3">
+			<div class="flex min-w-0 flex-1 items-center gap-2">
 				<MapPinIcon class="size-4 shrink-0 text-primary" />
 				<div class="min-w-0">
 					<p class="truncate text-xs font-semibold">{pickLocalized(selectedCity)}</p>
@@ -114,7 +114,13 @@
 					</p>
 				</div>
 			</div>
-			<Button type="button" size="xs" variant="outline" onclick={() => (areaOpen = true)}>
+			<Button
+				type="button"
+				size="xs"
+				variant="outline"
+				class="shrink-0"
+				onclick={() => (areaOpen = true)}
+			>
 				{t('area.changeArea')}
 			</Button>
 		</Card.Content>

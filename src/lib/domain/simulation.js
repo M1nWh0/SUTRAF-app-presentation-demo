@@ -1,6 +1,6 @@
 import {
-	computeRemainingDistanceKm,
 	estimateRouteStopArrivals,
+	extractLineCoordinates,
 	measurePolyline,
 	projectStopsOntoLine,
 	sampleLineAtDistance
@@ -105,7 +105,9 @@ export function computeTripLiveSnapshot(
 	orderedStops = [],
 	nowMs = Date.now()
 ) {
-	const { totalKm } = measurePolyline(routeCoordinates);
+	const cleanCoords = extractLineCoordinates(routeCoordinates);
+	const measured = measurePolyline(cleanCoords);
+	const { totalKm } = measured;
 	const speedKmh = normalizeSpeedKmh(trip?.speedKmh, trip?.routeType);
 	const elapsedMs = getTripElapsedMs(trip, nowMs);
 
@@ -124,18 +126,18 @@ export function computeTripLiveSnapshot(
 	/** @type {import('#lib/domain/models.js').TripStatus} */
 	const effectiveStatus = reachedEnd ? 'Completed' : (trip?.status ?? 'Scheduled');
 
-	const sampled = sampleLineAtDistance(routeCoordinates, travelledKm);
-	const remainingKm = computeRemainingDistanceKm(routeCoordinates, travelledKm);
+	const sampled = sampleLineAtDistance(cleanCoords, travelledKm, measured);
+	const remainingKm = totalKm <= 0 ? 0 : Math.max(0, totalKm - travelledKm);
 
+	const projectedStops = projectStopsOntoLine(cleanCoords, orderedStops, measured);
 	const stopArrivals = estimateRouteStopArrivals({
-		routeCoordinates,
+		routeCoordinates: cleanCoords,
 		stops: orderedStops,
 		travelledKm,
 		speedKmh,
-		status: effectiveStatus
+		status: effectiveStatus,
+		projectedStops
 	});
-
-	const projectedStops = projectStopsOntoLine(routeCoordinates, orderedStops);
 	let currentStopIndex = 0;
 	if (orderedStops.length > 0) {
 		if (effectiveStatus === 'Completed') {

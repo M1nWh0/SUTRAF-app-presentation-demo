@@ -5,7 +5,7 @@
 	let { compact = false, showSubtitle = false } = $props();
 </script>
 
-<div class="inline-flex items-center gap-2.5 select-none">
+<div class="inline-flex min-w-0 items-center gap-2 select-none">
 	<span
 		class={[
 			'inline-flex shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs',

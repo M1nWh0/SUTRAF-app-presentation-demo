@@ -3,6 +3,7 @@ import { createSeedDataset } from '#lib/data/seed.js';
 import {
 	buildOsrmRouteUrl,
 	buildSchematicRouteFallback,
+	buildWaypointsWithShaping,
 	fetchOsrmRoute,
 	formatOsrmWaypoints,
 	parseOsrmRouteResponse
@@ -153,5 +154,21 @@ describe('OSRM routing service', () => {
 		expect(seed.intercityRoutes.find((r) => r.id === 'ic-alg-oran')?.geometrySource).toBe(
 			'schematic'
 		);
+	});
+
+	it('inserts intermediate shaping points into nearest corridor segments while keeping stops ordered', () => {
+		const waypoints = buildWaypointsWithShaping(
+			[
+				[3.0, 36.7],
+				[4.0, 36.4],
+				[5.0, 36.7]
+			],
+			[[4.5, 36.55]]
+		);
+		expect(waypoints).toHaveLength(4);
+		expect(waypoints[0]).toEqual([3.0, 36.7]);
+		expect(waypoints[1]).toEqual([4.0, 36.4]);
+		expect(waypoints[2]).toEqual([4.5, 36.55]);
+		expect(waypoints[3]).toEqual([5.0, 36.7]);
 	});
 });

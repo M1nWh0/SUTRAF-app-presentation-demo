@@ -34,23 +34,28 @@
 </script>
 
 <header
-	class="sticky top-0 z-30 border-b bg-background/95 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-sm"
+	class="sticky top-0 z-30 border-b bg-background/95 px-2.5 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-sm sm:px-3"
 >
-	<div class="flex items-center justify-between gap-2">
-		<div class="flex min-w-0 items-center gap-2">
+	<div class="flex items-center justify-between gap-1.5 sm:gap-2">
+		<div class="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
 			<a
 				href={resolve(homeHref)}
-				class="inline-flex min-w-0 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				class="inline-flex shrink-0 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
 				aria-label={t('app.name')}
 			>
 				<BrandMark compact />
 			</a>
 			{#if roleBadge}
-				<Badge variant={badgeVariant} class="shrink-0 text-[11px]">{roleBadge}</Badge>
+				<Badge
+					variant={badgeVariant}
+					class="min-w-0 shrink truncate px-1.5 text-[10px] sm:px-2 sm:text-[11px]"
+				>
+					{roleBadge}
+				</Badge>
 			{/if}
 		</div>
 
-		<div class="flex shrink-0 items-center gap-1">
+		<div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
 			{#if extra}
 				{@render extra()}
 			{/if}
@@ -58,7 +63,7 @@
 			<Button
 				variant="ghost"
 				size="sm"
-				class="h-8 px-2 text-xs font-semibold"
+				class="h-8 px-1.5 text-xs font-semibold sm:px-2"
 				onclick={() => preferences.toggleLanguage()}
 				aria-label={t('app.languageToggle')}
 				title={t('app.languageToggle')}
@@ -69,6 +74,7 @@
 			<Button
 				variant="ghost"
 				size="icon-sm"
+				class="size-7 sm:size-8"
 				onclick={toggleMode}
 				aria-label={mode.current === 'dark' ? t('app.themeToLight') : t('app.themeToDark')}
 				title={mode.current === 'dark' ? t('app.themeToLight') : t('app.themeToDark')}
@@ -83,7 +89,7 @@
 			{#if showRoleSwitch}
 				<a
 					href={resolve('/')}
-					class="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+					class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
 					aria-label={t('app.switchRole')}
 					title={t('app.switchRole')}
 				>

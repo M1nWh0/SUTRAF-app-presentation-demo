@@ -4,8 +4,8 @@
 	import AlertTriangleIcon from '@lucide/svelte/icons/alert-triangle';
 	import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import AdminPageHeader from '#lib/components/shell/AdminPageHeader.svelte';
 	import ConfirmDialog from '#lib/components/shell/ConfirmDialog.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { validateTransportDataset } from '#lib/domain/validation.js';
@@ -35,27 +35,21 @@
 </script>
 
 <div class="space-y-4">
-	<div class="space-y-1">
-		<div class="flex items-center justify-between gap-2">
-			<h1 class="text-lg font-bold tracking-tight">{t('admin.overviewTitle')}</h1>
-			<Badge variant="outline" class="text-[10px]">{t('app.sampleDemo')}</Badge>
-		</div>
-		<p class="text-xs leading-relaxed text-muted-foreground">{t('admin.overviewSubtitle')}</p>
-	</div>
+	<AdminPageHeader title={t('admin.overviewTitle')} subtitle={t('admin.overviewSubtitle')} />
 
 	<div class="grid grid-cols-2 gap-2.5">
 		{#each stats as stat (stat.label)}
-			<Card.Root class="py-3">
-				<Card.Content class="px-3.5 py-0">
-					<p class="text-[11px] text-muted-foreground">{stat.label}</p>
-					<p class="text-2xl font-bold tabular-nums">{stat.value}</p>
+			<Card.Root class="min-w-0 py-3">
+				<Card.Content class="min-w-0 px-3.5 py-0">
+					<p class="text-[11px] leading-snug break-words text-muted-foreground">{stat.label}</p>
+					<p class="mt-0.5 text-2xl font-bold tabular-nums">{stat.value}</p>
 				</Card.Content>
 			</Card.Root>
 		{/each}
 	</div>
 
 	<Card.Root class="py-3">
-		<Card.Content class="flex items-start gap-2.5 px-3.5 py-0 text-xs">
+		<Card.Content class="min-w-0 flex-row items-start gap-2.5 px-3.5 py-0 text-xs">
 			{#if validation.valid}
 				<CheckCircle2Icon class="mt-0.5 size-4 shrink-0 text-primary" />
 				<span class="font-medium">{t('admin.integrityOk')}</span>
@@ -69,7 +63,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	<div class="grid gap-2">
+	<div class="grid grid-cols-1 gap-2">
 		<a
 			href={resolve('/admin/routes')}
 			class="flex items-center justify-between rounded-xl border bg-card p-3 text-xs font-semibold transition-colors hover:border-primary/50"

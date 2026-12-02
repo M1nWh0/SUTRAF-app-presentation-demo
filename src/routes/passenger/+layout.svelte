@@ -56,7 +56,7 @@
 		<Button
 			variant="outline"
 			size="xs"
-			class="max-w-[125px] gap-1 px-2 text-[11px]"
+			class="max-w-[78px] gap-1 px-1.5 text-[11px] min-[375px]:max-w-[110px] min-[375px]:px-2 sm:max-w-[135px]"
 			onclick={() => (areaDialogOpen = true)}
 			title={t('area.changeArea')}
 		>

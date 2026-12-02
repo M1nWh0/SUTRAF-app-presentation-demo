@@ -7,6 +7,7 @@
 	import LocateFixedIcon from '@lucide/svelte/icons/locate-fixed';
 	import GaugeIcon from '@lucide/svelte/icons/gauge';
 	import CompassIcon from '@lucide/svelte/icons/compass';
+	import AdminPageHeader from '#lib/components/shell/AdminPageHeader.svelte';
 	import TransitMap from '#lib/components/map/TransitMap.svelte';
 	import StateNotice from '#lib/components/shell/StateNotice.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -84,13 +85,17 @@
 	let mapRoutes = $derived.by(() => {
 		/** @type {{ id: string, coordinates: [number, number][], color: string, selected: boolean }[]} */
 		const list = [];
-		for (const item of tripMonitorItems) {
-			if (!item.route || list.some((r) => r.id === item.route?.id)) continue;
+		const selectedTrip = transportStore.dataset.trips.find((tr) => tr.id === selectedTripId);
+		const selectedRouteId = selectedTrip?.routeId ?? null;
+		for (const trip of transportStore.dataset.trips) {
+			const route =
+				trip.routeType === 'urban' ? urbanMap.get(trip.routeId) : intercityMap.get(trip.routeId);
+			if (!route || list.some((r) => r.id === route.id)) continue;
 			list.push({
-				id: item.route.id,
-				coordinates: item.route.geometry.coordinates,
-				color: 'color' in item.route ? item.route.color : '#15803d',
-				selected: selectedItem?.route ? item.route.id === selectedItem.route.id : true
+				id: route.id,
+				coordinates: route.geometry.coordinates,
+				color: 'color' in route ? route.color : '#15803d',
+				selected: selectedRouteId ? route.id === selectedRouteId : true
 			});
 		}
 		return list;
@@ -172,13 +177,12 @@
 </script>
 
 <div class="space-y-4">
-	<div class="space-y-1">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h1 class="text-lg font-bold tracking-tight">{t('admin.monitorTitle')}</h1>
-			<Badge variant="secondary" class="text-[10px]">{t('app.simulated')}</Badge>
-		</div>
-		<p class="text-xs leading-relaxed text-muted-foreground">{t('admin.monitorSubtitle')}</p>
-	</div>
+	<AdminPageHeader
+		title={t('admin.monitorTitle')}
+		subtitle={t('admin.monitorSubtitle')}
+		badgeLabel={t('app.simulated')}
+		badgeVariant="secondary"
+	/>
 
 	{#if tripMonitorItems.length === 0}
 		<StateNotice kind="empty" title={t('app.emptyTitle')} />
@@ -268,7 +272,7 @@
 		{/if}
 
 		<!-- Fleet Simulation Controls List (NO progress percentage sliders) -->
-		<div class="grid gap-3">
+		<div class="grid grid-cols-1 gap-3">
 			{#each tripMonitorItems as item (item.trip.id)}
 				{@const trip = item.trip}
 				{@const snap = item.snapshot}

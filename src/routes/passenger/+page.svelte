@@ -55,10 +55,12 @@
 			<Badge variant="outline" class="shrink-0 text-[10px]">{t('app.sampleDemo')}</Badge>
 		</div>
 
-		<div class="flex items-center justify-between gap-2 rounded-xl border bg-muted/50 px-3 py-2">
-			<div class="flex min-w-0 items-center gap-2">
+		<div
+			class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/50 px-3 py-2"
+		>
+			<div class="flex min-w-0 flex-1 items-center gap-2">
 				<MapPinIcon class="size-4 shrink-0 text-primary" />
-				<div class="min-w-0">
+				<div class="min-w-0 flex-1">
 					<p class="truncate text-xs font-semibold">{pickLocalized(selectedCity)}</p>
 					<p class="truncate text-[11px] text-muted-foreground">
 						{t('app.wilayaPrefix')}
@@ -66,7 +68,13 @@
 					</p>
 				</div>
 			</div>
-			<Button type="button" variant="outline" size="xs" onclick={() => (areaOpen = true)}>
+			<Button
+				type="button"
+				variant="outline"
+				size="xs"
+				class="shrink-0"
+				onclick={() => (areaOpen = true)}
+			>
 				{t('area.changeArea')}
 			</Button>
 		</div>
@@ -125,12 +133,12 @@
 				onaction={() => preferences.setArea('wilaya-16', 'city-algiers-centre')}
 			/>
 		{:else}
-			<div class="grid gap-2.5">
+			<div class="grid grid-cols-1 gap-2.5">
 				{#each cityUrbanLines as line (line.id)}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={`${resolve('/passenger/urban')}?line=${encodeURIComponent(line.id)}`}
-						class="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50"
+						class="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50"
 					>
 						<span
 							class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
@@ -180,14 +188,14 @@
 
 	<section class="space-y-2.5">
 		<h2 class="text-sm font-semibold">{t('passengerHome.popularIntercity')}</h2>
-		<div class="grid gap-2">
+		<div class="grid grid-cols-1 gap-2">
 			{#each transportStore.dataset.intercityRoutes as route (route.id)}
 				{@const origin = cityMap.get(route.originCityId)}
 				{@const dest = cityMap.get(route.destinationCityId)}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					href={`${resolve('/passenger/intercity')}?from=${encodeURIComponent(route.originCityId)}&to=${encodeURIComponent(route.destinationCityId)}`}
-					class="flex items-center justify-between gap-2 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50"
+					class="flex min-w-0 items-center justify-between gap-2 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50"
 				>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-semibold">

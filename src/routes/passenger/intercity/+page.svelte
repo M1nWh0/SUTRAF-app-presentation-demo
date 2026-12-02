@@ -271,7 +271,7 @@
 
 		<section class="space-y-2.5">
 			<h2 class="text-sm font-semibold">{t('intercity.chooseBoardingStop')}</h2>
-			<div class="grid gap-2">
+			<div class="grid grid-cols-1 gap-2">
 				{#each detail.stops as stop, idx (stop.id)}
 					{@const st = detail.trip.stopTimes.find((item) => item.stopId === stop.id)}
 					{@const eta = detail.etas[stop.id]}
@@ -460,7 +460,7 @@
 					<Badge variant="outline" class="text-[10px]">{t('app.sampleDemo')}</Badge>
 				</div>
 
-				<div class="grid gap-2.5">
+				<div class="grid grid-cols-1 gap-2.5">
 					{#each matchingTrips as item (item.trip.id)}
 						{@const lastPlanned =
 							item.trip.stopTimes[item.trip.stopTimes.length - 1]?.plannedArrival ?? '—'}

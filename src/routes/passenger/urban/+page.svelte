@@ -227,7 +227,7 @@
 		</div>
 
 		<Card.Root class="py-3">
-			<Card.Content class="flex items-center gap-3 px-3.5">
+			<Card.Content class="min-w-0 flex-row items-center gap-3 px-3.5 py-0">
 				<span
 					class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
 					style={`background-color: ${activeLine.color}`}
@@ -266,13 +266,13 @@
 			{#if activeLineTrips.length === 0}
 				<StateNotice kind="empty" title={t('urban.noBusesOnLine')} />
 			{:else}
-				<div class="grid gap-2">
+				<div class="grid grid-cols-1 gap-2">
 					{#each activeLineTrips as item (item.trip.id)}
 						{@const hold = makeLongPressHandlers(() => openBusDetails(item.trip.id, true))}
 						{@const progressPct = Math.round(item.snapshot.progress * 100)}
 						<div
 							class={[
-								'flex items-center justify-between gap-2 rounded-xl border bg-card p-3 transition-colors',
+								'flex min-w-0 items-center justify-between gap-2 rounded-xl border bg-card p-3 transition-colors',
 								selectedTripId === item.trip.id ? 'border-primary ring-2 ring-primary/20' : ''
 							]}
 							{...hold}
@@ -400,7 +400,7 @@
 				onaction={() => (showAllCities = true)}
 			/>
 		{:else}
-			<div class="grid gap-2.5">
+			<div class="grid grid-cols-1 gap-2.5">
 				{#each visibleLines as line (line.id)}
 					<button
 						type="button"

@@ -51,7 +51,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[84dvh] max-w-[390px] overflow-y-auto p-4">
+	<Dialog.Content class="max-h-[84dvh] max-w-[min(calc(100vw-2rem),390px)] overflow-y-auto p-4">
 		<Dialog.Header class="text-start">
 			<Dialog.Title class="flex items-center gap-2 text-base">
 				<MapPinIcon class="size-4 shrink-0 text-primary" />

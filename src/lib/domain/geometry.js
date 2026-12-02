@@ -99,6 +99,7 @@ export function measurePolyline(coords) {
  *
  * @param {[number, number][]} coords
  * @param {number} distanceKm
+ * @param {{ totalKm: number, cumulative: number[] }} [preMeasured]
  * @returns {{
  *   coordinates: [number, number],
  *   bearingDeg: number,
@@ -108,7 +109,7 @@ export function measurePolyline(coords) {
  *   progress: number
  * }}
  */
-export function sampleLineAtDistance(coords, distanceKm) {
+export function sampleLineAtDistance(coords, distanceKm, preMeasured) {
 	const clean = extractLineCoordinates(coords);
 	if (clean.length === 0) {
 		return {
@@ -132,7 +133,7 @@ export function sampleLineAtDistance(coords, distanceKm) {
 		};
 	}
 
-	const { totalKm, cumulative } = measurePolyline(clean);
+	const { totalKm, cumulative } = preMeasured ?? measurePolyline(clean);
 	if (totalKm <= 0) {
 		return {
 			coordinates: [...clean[0]],
@@ -271,9 +272,10 @@ function projectPointOnSegment(p, a, b) {
  *
  * @param {[number, number][]} routeCoordinates
  * @param {{ id: string, coordinates: [number, number] }[]} orderedStops
+ * @param {{ totalKm: number, cumulative: number[] }} [preMeasured]
  * @returns {{ stopId: string, distanceKm: number, snapCoordinates: [number, number], offsetKm: number }[]}
  */
-export function projectStopsOntoLine(routeCoordinates, orderedStops) {
+export function projectStopsOntoLine(routeCoordinates, orderedStops, preMeasured) {
 	const clean = extractLineCoordinates(routeCoordinates);
 	if (!Array.isArray(orderedStops) || orderedStops.length === 0) return [];
 	if (clean.length < 2) {
@@ -285,7 +287,8 @@ export function projectStopsOntoLine(routeCoordinates, orderedStops) {
 		}));
 	}
 
-	const { cumulative, totalKm } = measurePolyline(clean);
+	const measured = preMeasured ?? measurePolyline(clean);
+	const { cumulative, totalKm } = measured;
 	let minSegIdx = 0;
 	let minDistanceKm = 0;
 
@@ -296,7 +299,7 @@ export function projectStopsOntoLine(routeCoordinates, orderedStops) {
 			return {
 				stopId: stop.id,
 				distanceKm: Math.max(minDistanceKm, fallbackDist),
-				snapCoordinates: sampleLineAtDistance(clean, fallbackDist).coordinates,
+				snapCoordinates: sampleLineAtDistance(clean, fallbackDist, measured).coordinates,
 				offsetKm: 0
 			};
 		}
@@ -347,7 +350,8 @@ export function projectStopsOntoLine(routeCoordinates, orderedStops) {
  *   stops: { id: string, coordinates: [number, number] }[],
  *   travelledKm: number,
  *   speedKmh: number,
- *   status: string
+ *   status: string,
+ *   projectedStops?: { stopId: string, distanceKm: number, snapCoordinates: [number, number], offsetKm: number }[]
  * }} params
  * @returns {Record<string, {
  *   stopDistanceKm: number,
@@ -362,9 +366,10 @@ export function estimateRouteStopArrivals({
 	stops,
 	travelledKm,
 	speedKmh,
-	status
+	status,
+	projectedStops
 }) {
-	const projected = projectStopsOntoLine(routeCoordinates, stops);
+	const projected = projectedStops ?? projectStopsOntoLine(routeCoordinates, stops);
 	/** @type {Record<string, { stopDistanceKm: number, remainingKm: number, passed: boolean, etaMinutes: number | null, etaAvailable: boolean }>} */
 	const result = {};
 
