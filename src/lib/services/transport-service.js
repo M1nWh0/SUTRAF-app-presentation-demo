@@ -43,6 +43,29 @@ export function createTransportService(repo = createTransportRepository()) {
 		return route ? { route, coords: route.geometry.coordinates, stopIds: route.stopIds } : null;
 	}
 
+	/**
+	 * Track explicitly deleted IDs so upgrades never resurrect user-removed records.
+	 * @param {import('#lib/domain/models.js').TransportDataset} draft
+	 * @param {...string} ids
+	 */
+	function markDeletedIds(draft, ...ids) {
+		const next = new Set(Array.isArray(draft.deletedSeedIds) ? draft.deletedSeedIds : []);
+		for (const id of ids) {
+			if (id) next.add(id);
+		}
+		draft.deletedSeedIds = Array.from(next);
+	}
+
+	/**
+	 * Remove an ID from the deletion tombstone list when saved/re-created.
+	 * @param {import('#lib/domain/models.js').TransportDataset} draft
+	 * @param {string} id
+	 */
+	function unmarkDeletedId(draft, id) {
+		if (!Array.isArray(draft.deletedSeedIds) || !draft.deletedSeedIds.length) return;
+		draft.deletedSeedIds = draft.deletedSeedIds.filter((item) => item !== id);
+	}
+
 	return {
 		getDataset() {
 			return repo.getAll();
@@ -269,7 +292,7 @@ export function createTransportService(repo = createTransportRepository()) {
 				if (!routeInfo) return;
 				const nextPos = {
 					tripId,
-					coordinates: routeInfo.coords[0],
+					coordinates: routeInfo.coords[0] ?? /** @type {[number, number]} */ ([3.0588, 36.7538]),
 					progress: 0,
 					currentStopIndex: 0,
 					updatedAt: sim.updatedAt,
@@ -334,6 +357,7 @@ export function createTransportService(repo = createTransportRepository()) {
 			if (errors.length) throw new Error(errors.join(' '));
 
 			return repo.update((draft) => {
+				unmarkDeletedId(draft, stop.id);
 				const idx = draft.stops.findIndex((s) => s.id === stop.id);
 				if (idx >= 0) draft.stops[idx] = stop;
 				else draft.stops.push(stop);
@@ -349,6 +373,7 @@ export function createTransportService(repo = createTransportRepository()) {
 					throw new Error('Cannot delete a stop currently assigned to an active route.');
 				}
 				draft.stops = draft.stops.filter((s) => s.id !== stopId);
+				markDeletedIds(draft, stopId);
 			});
 		},
 
@@ -366,6 +391,7 @@ export function createTransportService(repo = createTransportRepository()) {
 			if (errors.length) throw new Error(errors.join(' '));
 
 			return repo.update((draft) => {
+				unmarkDeletedId(draft, line.id);
 				const idx = draft.urbanLines.findIndex((l) => l.id === line.id);
 				if (idx >= 0) draft.urbanLines[idx] = line;
 				else draft.urbanLines.push(line);
@@ -388,6 +414,10 @@ export function createTransportService(repo = createTransportRepository()) {
 				draft.passengerIntents = draft.passengerIntents.filter(
 					(i) => !removedTripIds.has(i.tripId)
 				);
+				for (const d of draft.drivers) {
+					d.assignedTripIds = d.assignedTripIds.filter((id) => !removedTripIds.has(id));
+				}
+				markDeletedIds(draft, lineId, ...removedTripIds);
 			});
 		},
 
@@ -405,6 +435,7 @@ export function createTransportService(repo = createTransportRepository()) {
 			if (errors.length) throw new Error(errors.join(' '));
 
 			return repo.update((draft) => {
+				unmarkDeletedId(draft, route.id);
 				const idx = draft.intercityRoutes.findIndex((r) => r.id === route.id);
 				if (idx >= 0) draft.intercityRoutes[idx] = route;
 				else draft.intercityRoutes.push(route);
@@ -427,6 +458,10 @@ export function createTransportService(repo = createTransportRepository()) {
 				draft.passengerIntents = draft.passengerIntents.filter(
 					(i) => !removedTripIds.has(i.tripId)
 				);
+				for (const d of draft.drivers) {
+					d.assignedTripIds = d.assignedTripIds.filter((id) => !removedTripIds.has(id));
+				}
+				markDeletedIds(draft, routeId, ...removedTripIds);
 			});
 		},
 
@@ -441,6 +476,7 @@ export function createTransportService(repo = createTransportRepository()) {
 			if (errors.length) throw new Error(errors.join(' '));
 
 			return repo.update((draft) => {
+				unmarkDeletedId(draft, bus.id);
 				const idx = draft.buses.findIndex((b) => b.id === bus.id);
 				if (idx >= 0) draft.buses[idx] = bus;
 				else draft.buses.push(bus);
@@ -454,6 +490,7 @@ export function createTransportService(repo = createTransportRepository()) {
 					throw new Error('Cannot delete a bus assigned to an existing trip.');
 				}
 				draft.buses = draft.buses.filter((b) => b.id !== busId);
+				markDeletedIds(draft, busId);
 			});
 		},
 
@@ -468,6 +505,7 @@ export function createTransportService(repo = createTransportRepository()) {
 			if (errors.length) throw new Error(errors.join(' '));
 
 			return repo.update((draft) => {
+				unmarkDeletedId(draft, driver.id);
 				const idx = draft.drivers.findIndex((d) => d.id === driver.id);
 				if (idx >= 0) draft.drivers[idx] = driver;
 				else draft.drivers.push(driver);
@@ -481,6 +519,7 @@ export function createTransportService(repo = createTransportRepository()) {
 					throw new Error('Cannot delete a driver assigned to an existing trip.');
 				}
 				draft.drivers = draft.drivers.filter((d) => d.id !== driverId);
+				markDeletedIds(draft, driverId);
 			});
 		},
 
@@ -567,6 +606,7 @@ export function createTransportService(repo = createTransportRepository()) {
 				});
 
 				const idx = draft.trips.findIndex((t) => t.id === tripId);
+				unmarkDeletedId(draft, tripId);
 				if (idx >= 0) draft.trips[idx] = nextTrip;
 				else draft.trips.push(nextTrip);
 
@@ -603,6 +643,7 @@ export function createTransportService(repo = createTransportRepository()) {
 				for (const d of draft.drivers) {
 					d.assignedTripIds = d.assignedTripIds.filter((id) => id !== tripId);
 				}
+				markDeletedIds(draft, tripId);
 			});
 		},
 

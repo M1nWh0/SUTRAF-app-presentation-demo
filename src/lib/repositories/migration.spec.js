@@ -178,10 +178,63 @@ describe('sutraf.dataset.v1 migration and localStorage compatibility', () => {
 		// Preserves passenger intents
 		expect(migrated.passengerIntents).toHaveLength(1);
 
-		// Referentially valid migrated dataset
+		// Referentially valid migrated dataset upgraded cleanly to v2
+		expect(migrated.version).toBe(2);
 		const check = validateTransportDataset(migrated);
 		expect(check.errors).toEqual([]);
 		expect(check.valid).toBe(true);
+	});
+
+	it('respects deletedSeedIds during v1 upgrade and preserves deletions after v2 migration', () => {
+		const storage = createMemoryStorage();
+		const seed = createSeedDataset();
+		storage.setItem(
+			DATASET_STORAGE_KEY,
+			JSON.stringify({
+				version: 1,
+				deletedSeedIds: ['line-bez-b1', 'bus-201'],
+				wilayas: seed.wilayas.slice(0, 2),
+				cities: seed.cities.slice(0, 4),
+				stops: seed.stops,
+				urbanLines: seed.urbanLines.filter((l) => l.id !== 'line-bez-b1'),
+				intercityRoutes: seed.intercityRoutes,
+				buses: seed.buses.filter((b) => b.id !== 'bus-201'),
+				drivers: seed.drivers,
+				trips: seed.trips.filter((t) => t.busId !== 'bus-201' && t.routeId !== 'line-bez-b1')
+			})
+		);
+
+		const migrated = loadDataset(storage);
+		expect(migrated.version).toBe(2);
+		expect(migrated.urbanLines.some((l) => l.id === 'line-bez-b1')).toBe(false);
+		expect(migrated.buses.some((b) => b.id === 'bus-201')).toBe(false);
+
+		// Subsequent reload must not resurrect any deleted seed entity
+		const secondReload = loadDataset(storage);
+		expect(secondReload.urbanLines.some((l) => l.id === 'line-bez-b1')).toBe(false);
+		expect(secondReload.buses.some((b) => b.id === 'bus-201')).toBe(false);
+	});
+
+	it('normalizes malformed stored routes without throwing when stopIds or geometry are missing', () => {
+		const storage = createMemoryStorage();
+		storage.setItem(
+			DATASET_STORAGE_KEY,
+			JSON.stringify({
+				version: 2,
+				wilayas: [],
+				cities: [],
+				stops: [],
+				urbanLines: [{ id: 'broken-route', code: 'X1', nameEn: 'Broken Route', status: 'active' }],
+				intercityRoutes: [],
+				buses: [],
+				drivers: [],
+				trips: []
+			})
+		);
+		const loaded = loadDataset(storage);
+		const broken = loaded.urbanLines.find((l) => l.id === 'broken-route');
+		expect(Array.isArray(broken?.stopIds)).toBe(true);
+		expect(broken?.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
 	});
 
 	it('initializes once in localStorage on empty storage and handles corrupted JSON safely', () => {

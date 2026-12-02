@@ -161,4 +161,27 @@ describe('transportService + local persistence', () => {
 			resumedNow?.snapshot.travelledKm ?? 0
 		);
 	});
+
+	it('keeps deleted seed routes, stops, buses, and drivers deleted across repository reloads until resetToSeed', () => {
+		const storage = createMemoryStorage();
+		const admin1 = createTransportService(createTransportRepository(storage));
+
+		// Delete a seed urban line + orphaned bus/stop and verify none resurrect on reload
+		admin1.deleteUrbanLine('line-orn-o1');
+		admin1.deleteBus('bus-201');
+		admin1.deleteStop('stop-orn-1nov');
+
+		const reloaded = createTransportService(createTransportRepository(storage)).getDataset();
+		expect(reloaded.urbanLines.some((l) => l.id === 'line-orn-o1')).toBe(false);
+		expect(reloaded.buses.some((b) => b.id === 'bus-201')).toBe(false);
+		expect(reloaded.stops.some((s) => s.id === 'stop-orn-1nov')).toBe(false);
+		expect(reloaded.trips.some((t) => t.routeId === 'line-orn-o1')).toBe(false);
+		expect(reloaded.drivers.some((d) => d.assignedTripIds.includes('trip-u-o1-a'))).toBe(false);
+
+		// Explicit resetToSeed restores original seed dataset cleanly
+		const resetDs = createTransportService(createTransportRepository(storage)).resetToSeed();
+		expect(resetDs.urbanLines.some((l) => l.id === 'line-orn-o1')).toBe(true);
+		expect(resetDs.buses.some((b) => b.id === 'bus-201')).toBe(true);
+		expect(resetDs.stops.some((s) => s.id === 'stop-orn-1nov')).toBe(true);
+	});
 });

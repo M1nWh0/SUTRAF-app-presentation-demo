@@ -1,6 +1,6 @@
 import { createAlgeriaLocations } from '#lib/data/algeria-locations.js';
 import { PRECOMPUTED_OSRM_ROUTES } from '#lib/data/precomputed-osrm-routes.js';
-import { createLineString } from '#lib/domain/models.js';
+import { CURRENT_DATASET_VERSION, createLineString } from '#lib/domain/models.js';
 import { measurePolyline } from '#lib/domain/geometry.js';
 import {
 	computeTripLiveSnapshot,
@@ -1038,7 +1038,8 @@ export function createSeedDataset(nowMs = Date.now()) {
 	});
 
 	return {
-		version: 1,
+		version: CURRENT_DATASET_VERSION,
+		deletedSeedIds: [],
 		wilayas,
 		cities,
 		stops,

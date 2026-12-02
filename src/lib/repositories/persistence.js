@@ -57,7 +57,11 @@ export function loadDataset(customStorage = null) {
 		) {
 			return seed;
 		}
-		return migrateTransportDataset(parsed, seed, nowMs);
+		const migrated = migrateTransportDataset(parsed, seed, nowMs);
+		if (parsed.version !== migrated.version) {
+			saveDataset(migrated, storage);
+		}
+		return migrated;
 	} catch {
 		return seed;
 	}

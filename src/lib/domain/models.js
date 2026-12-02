@@ -4,6 +4,8 @@
  * GeoJSON coordinates always follow [longitude, latitude] order.
  */
 
+export const CURRENT_DATASET_VERSION = 2;
+
 export const TRIP_STATUSES = /** @type {const} */ ([
 	'Scheduled',
 	'Running',
@@ -163,6 +165,7 @@ export const VALID_TRIP_TRANSITIONS = /** @type {Record<string, string[]>} */ ({
  *
  * @typedef {{
  *   version: number,
+ *   deletedSeedIds?: string[],
  *   wilayas: Wilaya[],
  *   cities: City[],
  *   stops: Stop[],

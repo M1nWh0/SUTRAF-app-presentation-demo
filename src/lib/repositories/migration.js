@@ -1,3 +1,4 @@
+import { CURRENT_DATASET_VERSION } from '#lib/domain/models.js';
 import { measurePolyline } from '#lib/domain/geometry.js';
 import {
 	computeTripLiveSnapshot,
@@ -6,26 +7,53 @@ import {
 } from '#lib/domain/simulation.js';
 
 /**
+ * Normalize an urban or intercity route entry defensively without injecting deleted seed records.
+ * @template {{ id: string, stopIds?: any, geometry?: any, geometrySource?: string, shapingPoints?: any[] }} T
+ * @param {any} route
+ * @returns {T}
+ */
+function normalizeStoredRoute(route) {
+	const hasExplicitSource =
+		route.geometrySource === 'osrm' ||
+		route.geometrySource === 'manual' ||
+		route.geometrySource === 'schematic';
+	const rawCoords = Array.isArray(route.geometry?.coordinates) ? route.geometry.coordinates : [];
+	return {
+		...route,
+		stopIds: Array.isArray(route.stopIds) ? route.stopIds : [],
+		geometry: {
+			type: 'LineString',
+			coordinates:
+				rawCoords.length >= 2
+					? rawCoords
+					: [
+							[3.0588, 36.7538],
+							[3.065, 36.758]
+						]
+		},
+		geometrySource: hasExplicitSource ? route.geometrySource : 'schematic',
+		shapingPoints: Array.isArray(route.shapingPoints) ? route.shapingPoints : []
+	};
+}
+
+/**
  * Merge seed items into existing stored items by id without creating duplicates.
  * When preferSeed is true, canonical seed fields override matched IDs (used for administrative wilayas/cities).
  * @template {{ id: string }} T
  * @param {any[]} existing
  * @param {T[]} seedItems
  * @param {boolean} [preferSeed]
+ * @param {Set<string>} [deletedSet]
  * @returns {T[]}
  */
-function mergeById(existing, seedItems, preferSeed = false) {
+function mergeById(existing, seedItems, preferSeed = false, deletedSet = new Set()) {
 	const safeExisting = Array.isArray(existing) ? existing.filter((x) => x && x.id) : [];
 	if (preferSeed) {
-		const map = new Map();
-		for (const item of safeExisting) {
-			map.set(item.id, item);
-		}
-		// Seed order first for canonical sorting (e.g. wilayas 01-69), while preserving extra user entries
 		/** @type {T[]} */
 		const merged = [];
 		const seen = new Set();
 		for (const seedItem of seedItems) {
+			if (deletedSet.has(seedItem.id)) continue;
 			merged.push(seedItem);
 			seen.add(seedItem.id);
 		}
@@ -42,7 +70,7 @@ function mergeById(existing, seedItems, preferSeed = false) {
 	const result = [...safeExisting];
 	const existingIds = new Set(safeExisting.map((x) => x.id));
 	for (const seedItem of seedItems) {
-		if (!existingIds.has(seedItem.id)) {
+		if (!existingIds.has(seedItem.id) && !deletedSet.has(seedItem.id)) {
 			result.push(seedItem);
 			existingIds.add(seedItem.id);
 		}
@@ -51,17 +79,20 @@ function mergeById(existing, seedItems, preferSeed = false) {
 }
 
 /**
- * Normalize or upgrade a stored urban line / intercity route without overwriting custom edits.
- * @template {{ id: string, geometry?: any, geometrySource?: string, shapingPoints?: any[] }} T
+ * Normalize or upgrade a stored urban line / intercity route during v1 -> v2 upgrade without restoring deleted IDs.
+ * @template {{ id: string, stopIds?: any, geometry?: any, geometrySource?: string, shapingPoints?: any[] }} T
  * @param {any[]} storedRoutes
  * @param {T[]} seedRoutes
+ * @param {boolean} isLegacyUpgrade
+ * @param {Set<string>} deletedSet
  * @returns {T[]}
  */
-function migrateRoutes(storedRoutes, seedRoutes) {
+function migrateRoutes(storedRoutes, seedRoutes, isLegacyUpgrade, deletedSet) {
 	const safeStored = Array.isArray(storedRoutes) ? storedRoutes.filter((r) => r && r.id) : [];
 	const seedMap = new Map(seedRoutes.map((r) => [r.id, r]));
 	const seen = new Set();
 
+	/** @type {T[]} */
 	const migrated = safeStored.map((route) => {
 		seen.add(route.id);
 		const seedRoute = seedMap.get(route.id);
@@ -72,35 +103,39 @@ function migrateRoutes(storedRoutes, seedRoutes) {
 
 		// Upgrade unedited pre-OSRM seed routes that now ship precomputed OSRM road geometry
 		const shouldUpgradeSeedOsrm =
+			isLegacyUpgrade &&
 			!hasExplicitSource &&
 			seedRoute?.geometrySource === 'osrm' &&
 			(route.geometry?.coordinates?.length ?? 0) < 25;
 
-		return {
-			...route,
-			geometry: shouldUpgradeSeedOsrm ? seedRoute.geometry : route.geometry,
+		const normalized = normalizeStoredRoute(route);
+		return /** @type {T} */ ({
+			...normalized,
+			geometry: shouldUpgradeSeedOsrm ? seedRoute.geometry : normalized.geometry,
 			geometrySource: shouldUpgradeSeedOsrm
 				? 'osrm'
 				: hasExplicitSource
 					? route.geometrySource
-					: seedRoute?.geometrySource || 'schematic',
-			shapingPoints: Array.isArray(route.shapingPoints) ? route.shapingPoints : []
-		};
+					: isLegacyUpgrade
+						? seedRoute?.geometrySource || 'schematic'
+						: normalized.geometrySource
+		});
 	});
 
-	for (const seedRoute of seedRoutes) {
-		if (!seen.has(seedRoute.id)) {
-			migrated.push(seedRoute);
+	if (isLegacyUpgrade) {
+		for (const seedRoute of seedRoutes) {
+			if (!seen.has(seedRoute.id) && !deletedSet.has(seedRoute.id)) {
+				migrated.push(seedRoute);
+			}
 		}
 	}
 	return migrated;
 }
 
 /**
- * Safely migrate a persisted sutraf.dataset.v1 object to the latest client schema.
- * - Expands to all 69 wilayas & cities without losing custom records
- * - Backfills geometrySource & shapingPoints and upgrades unmodified priority OSRM routes
- * - Migrates legacy percentage-progress trips to timestamp-based simulation state
+ * Safely migrate a persisted sutraf.dataset.v1 object to CURRENT_DATASET_VERSION (v2).
+ * - Upgrades pre-v2 schemas (wilayas/cities expansion, OSRM backfill, timestamp migration) once cleanly
+ * - Preserves intentional admin deletions across reloads once migrated (>= v2) and via deletedSeedIds
  * - Avoids duplicate IDs and preserves passengerIntents and user-created entities
  *
  * @param {any} parsed
@@ -111,12 +146,37 @@ function migrateRoutes(storedRoutes, seedRoutes) {
 export function migrateTransportDataset(parsed, seed, nowMs = Date.now()) {
 	if (!parsed || typeof parsed !== 'object') return seed;
 
-	const wilayas = mergeById(parsed.wilayas, seed.wilayas, true);
-	const cities = mergeById(parsed.cities, seed.cities, true);
-	const stops = mergeById(parsed.stops, seed.stops, false);
-	const urbanLines = migrateRoutes(parsed.urbanLines, seed.urbanLines);
-	const intercityRoutes = migrateRoutes(parsed.intercityRoutes, seed.intercityRoutes);
-	const buses = mergeById(parsed.buses, seed.buses, false);
+	const storedVersion = typeof parsed.version === 'number' ? parsed.version : 1;
+	const isLegacyUpgrade = storedVersion < CURRENT_DATASET_VERSION;
+	const deletedSeedIds = Array.isArray(parsed.deletedSeedIds)
+		? Array.from(new Set(parsed.deletedSeedIds.filter((id) => typeof id === 'string')))
+		: [];
+	const deletedSet = new Set(deletedSeedIds);
+
+	const wilayas = isLegacyUpgrade
+		? mergeById(parsed.wilayas, seed.wilayas, true, deletedSet)
+		: mergeById(parsed.wilayas, seed.wilayas, true);
+	const cities = isLegacyUpgrade
+		? mergeById(parsed.cities, seed.cities, true, deletedSet)
+		: mergeById(parsed.cities, seed.cities, true);
+
+	const stops = isLegacyUpgrade
+		? mergeById(parsed.stops, seed.stops, false, deletedSet)
+		: Array.isArray(parsed.stops)
+			? parsed.stops.filter((s) => s && s.id)
+			: [];
+	const urbanLines = migrateRoutes(parsed.urbanLines, seed.urbanLines, isLegacyUpgrade, deletedSet);
+	const intercityRoutes = migrateRoutes(
+		parsed.intercityRoutes,
+		seed.intercityRoutes,
+		isLegacyUpgrade,
+		deletedSet
+	);
+	const buses = isLegacyUpgrade
+		? mergeById(parsed.buses, seed.buses, false, deletedSet)
+		: Array.isArray(parsed.buses)
+			? parsed.buses.filter((b) => b && b.id)
+			: [];
 
 	const rawDrivers = Array.isArray(parsed.drivers) ? parsed.drivers : seed.drivers;
 	const rawTrips = Array.isArray(parsed.trips) ? parsed.trips : seed.trips;
@@ -182,7 +242,10 @@ export function migrateTransportDataset(parsed, seed, nowMs = Date.now()) {
 	// Keep user's existing trips authoritative so deleted demo trips aren't resurrected,
 	// EXCEPT ensure drivers' assignedTripIds stay consistent with existing trips.
 	const tripById = new Map(migratedTrips.map((t) => [t.id, t]));
-	const drivers = mergeById(rawDrivers, seed.drivers, false).map((d) => ({
+	const baseDrivers = isLegacyUpgrade
+		? mergeById(rawDrivers, seed.drivers, false, deletedSet)
+		: rawDrivers.filter((d) => d && d.id);
+	const drivers = baseDrivers.map((d) => ({
 		...d,
 		assignedTripIds: Array.from(
 			new Set([
@@ -223,7 +286,8 @@ export function migrateTransportDataset(parsed, seed, nowMs = Date.now()) {
 		: [];
 
 	return {
-		version: typeof parsed.version === 'number' ? parsed.version : seed.version,
+		version: CURRENT_DATASET_VERSION,
+		deletedSeedIds,
 		wilayas,
 		cities,
 		stops,
