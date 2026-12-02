@@ -311,8 +311,9 @@
 					<Card.Content class="py-4">
 						<form onsubmit={handleSaveBus} class="space-y-3.5 text-xs">
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.busLabel')}</Label>
+								<Label for="bus-label" class="text-[11px]">{t('admin.busLabel')}</Label>
 								<Input
+									id="bus-label"
 									bind:value={busLabel}
 									placeholder="STF-405 (16)"
 									class="h-9 text-xs"
@@ -320,8 +321,9 @@
 								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.busModel')}</Label>
+								<Label for="bus-model" class="text-[11px]">{t('admin.busModel')}</Label>
 								<Input
+									id="bus-model"
 									bind:value={busModel}
 									placeholder="Yutong City 12m"
 									class="h-9 text-xs"
@@ -330,8 +332,9 @@
 							</div>
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.busCapacity')}</Label>
+									<Label for="bus-capacity" class="text-[11px]">{t('admin.busCapacity')}</Label>
 									<Input
+										id="bus-capacity"
 										type="number"
 										min="1"
 										bind:value={busCapacity}
@@ -340,8 +343,8 @@
 									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.statusLabel')}</Label>
-									<select bind:value={busStatus} class={selectClass}>
+									<Label for="bus-status" class="text-[11px]">{t('admin.statusLabel')}</Label>
+									<select id="bus-status" bind:value={busStatus} class={selectClass}>
 										<option value="active">active</option>
 										<option value="idle">idle</option>
 										<option value="maintenance">maintenance</option>
@@ -349,8 +352,8 @@
 								</div>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.busNotes')}</Label>
-								<Input bind:value={busNotes} class="h-9 text-xs" />
+								<Label for="bus-notes" class="text-[11px]">{t('admin.busNotes')}</Label>
+								<Input id="bus-notes" bind:value={busNotes} class="h-9 text-xs" />
 							</div>
 							<div class="flex gap-2">
 								<Button
@@ -420,8 +423,9 @@
 						<form onsubmit={handleSaveDriver} class="space-y-3.5 text-xs">
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-3">
 								<div class="min-w-0 space-y-1 min-[360px]:col-span-2">
-									<Label class="text-[11px]">{t('admin.driverNameEn')}</Label>
+									<Label for="driver-name-en" class="text-[11px]">{t('admin.driverNameEn')}</Label>
 									<Input
+										id="driver-name-en"
 										bind:value={driverNameEn}
 										placeholder="Amine Ziani (Demo)"
 										class="h-9 text-xs"
@@ -429,25 +433,36 @@
 									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.driverAvatar')}</Label>
-									<Input bind:value={driverAvatar} maxlength={2} class="h-9 text-xs" />
+									<Label for="driver-avatar" class="text-[11px]">{t('admin.driverAvatar')}</Label>
+									<Input
+										id="driver-avatar"
+										bind:value={driverAvatar}
+										maxlength={2}
+										class="h-9 text-xs"
+									/>
 								</div>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.driverNameAr')}</Label>
+								<Label for="driver-name-ar" class="text-[11px]">{t('admin.driverNameAr')}</Label>
 								<Input
+									id="driver-name-ar"
 									bind:value={driverNameAr}
 									placeholder="أمين زياني (تجريبي)"
 									class="h-9 text-xs"
 								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.driverContact')}</Label>
-								<Input bind:value={driverContact} class="h-9 text-xs" required />
+								<Label for="driver-contact" class="text-[11px]">{t('admin.driverContact')}</Label>
+								<Input
+									id="driver-contact"
+									bind:value={driverContact}
+									class="h-9 text-xs"
+									required
+								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.driverLicense')}</Label>
-								<Input bind:value={driverLicense} class="h-9 text-xs" />
+								<Label for="driver-license" class="text-[11px]">{t('admin.driverLicense')}</Label>
+								<Input id="driver-license" bind:value={driverLicense} class="h-9 text-xs" />
 							</div>
 							<div class="flex gap-2">
 								<Button
@@ -521,8 +536,11 @@
 						<form onsubmit={handleSaveTrip} class="space-y-3.5 text-xs">
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripRouteType')}</Label>
+									<Label for="trip-route-type" class="text-[11px]">
+										{t('admin.tripRouteType')}
+									</Label>
 									<select
+										id="trip-route-type"
 										bind:value={tripRouteType}
 										onchange={() => {
 											const list =
@@ -546,8 +564,8 @@
 									</select>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.statusLabel')}</Label>
-									<select bind:value={tripStatus} class={selectClass}>
+									<Label for="trip-status" class="text-[11px]">{t('admin.statusLabel')}</Label>
+									<select id="trip-status" bind:value={tripStatus} class={selectClass}>
 										<option value="Scheduled">Scheduled</option>
 										<option value="Running">Running</option>
 										<option value="Paused">Paused</option>
@@ -558,8 +576,9 @@
 							</div>
 
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.tripRoute')}</Label>
+								<Label for="trip-route" class="text-[11px]">{t('admin.tripRoute')}</Label>
 								<select
+									id="trip-route"
 									bind:value={tripRouteId}
 									onchange={() => syncStopTimesFromRoute(tripRouteType, tripRouteId)}
 									class={selectClass}
@@ -572,16 +591,16 @@
 
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripBus')}</Label>
-									<select bind:value={tripBusId} class={selectClass}>
+									<Label for="trip-bus" class="text-[11px]">{t('admin.tripBus')}</Label>
+									<select id="trip-bus" bind:value={tripBusId} class={selectClass}>
 										{#each transportStore.dataset.buses as bus (bus.id)}
 											<option value={bus.id}>{bus.label}</option>
 										{/each}
 									</select>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripDriver')}</Label>
-									<select bind:value={tripDriverId} class={selectClass}>
+									<Label for="trip-driver" class="text-[11px]">{t('admin.tripDriver')}</Label>
+									<select id="trip-driver" bind:value={tripDriverId} class={selectClass}>
 										{#each transportStore.dataset.drivers as drv (drv.id)}
 											<option value={drv.id}>
 												{preferences.language === 'ar' ? drv.displayNameAr : drv.displayNameEn}
@@ -593,16 +612,23 @@
 
 							<div class="grid grid-cols-2 gap-2.5">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripDeparture')}</Label>
-									<Input bind:value={tripDeparture} class="h-9 text-xs" />
+									<Label for="trip-departure" class="text-[11px]">{t('admin.tripDeparture')}</Label>
+									<Input id="trip-departure" bind:value={tripDeparture} class="h-9 text-xs" />
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripSeats')}</Label>
-									<Input type="number" min="0" bind:value={tripSeats} class="h-9 text-xs" />
-								</div>
-								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.speedKmh')}</Label>
+									<Label for="trip-seats" class="text-[11px]">{t('admin.tripSeats')}</Label>
 									<Input
+										id="trip-seats"
+										type="number"
+										min="0"
+										bind:value={tripSeats}
+										class="h-9 text-xs"
+									/>
+								</div>
+								<div class="min-w-0 space-y-1">
+									<Label for="trip-speed" class="text-[11px]">{t('admin.speedKmh')}</Label>
+									<Input
+										id="trip-speed"
 										type="number"
 										min={MIN_SIMULATION_SPEED_KMH}
 										max={MAX_SIMULATION_SPEED_KMH}
@@ -611,8 +637,8 @@
 									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.tripOperator')}</Label>
-									<Input bind:value={tripOperator} class="h-9 text-xs" />
+									<Label for="trip-operator" class="text-[11px]">{t('admin.tripOperator')}</Label>
+									<Input id="trip-operator" bind:value={tripOperator} class="h-9 text-xs" />
 								</div>
 							</div>
 
@@ -621,21 +647,24 @@
 									<p class="font-semibold">{t('admin.stopTimesTitle')}</p>
 									<div class="space-y-2">
 										{#each tripStopTimes as st, i (st.stopId)}
+											{@const stopLabel = pickLocalized(stopMap.get(st.stopId)) || st.stopId}
 											<div
 												class="grid grid-cols-1 items-center gap-1.5 border-b pb-2 last:border-b-0 last:pb-0 min-[380px]:grid-cols-[minmax(0,1fr)_80px_80px]"
 											>
 												<span class="min-w-0 truncate text-[11px] font-medium">
-													{i + 1}. {pickLocalized(stopMap.get(st.stopId))}
+													{i + 1}. {stopLabel}
 												</span>
 												<div class="grid grid-cols-2 gap-1.5 min-[380px]:contents">
 													<Input
 														bind:value={st.plannedArrival}
 														placeholder={t('admin.arrivalTime')}
+														aria-label={`${t('admin.arrivalTime')} — ${stopLabel}`}
 														class="h-8 text-[11px]"
 													/>
 													<Input
 														bind:value={st.plannedDeparture}
 														placeholder={t('admin.departureTime')}
+														aria-label={`${t('admin.departureTime')} — ${stopLabel}`}
 														class="h-8 text-[11px]"
 													/>
 												</div>

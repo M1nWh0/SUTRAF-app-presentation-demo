@@ -5,18 +5,18 @@
 	let { compact = false, showSubtitle = false } = $props();
 </script>
 
-<div class="inline-flex min-w-0 items-center gap-2 select-none">
+<div class="inline-flex min-w-0 items-center gap-1.5 select-none min-[360px]:gap-2">
 	<span
 		class={[
 			'inline-flex shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs',
-			compact ? 'size-8' : 'size-10'
+			compact ? 'size-7 min-[360px]:size-8' : 'size-10'
 		]}
 		aria-hidden="true"
 	>
 		<svg
 			viewBox="0 0 64 64"
 			fill="none"
-			class={compact ? 'size-5' : 'size-6'}
+			class={compact ? 'size-4 min-[360px]:size-5' : 'size-6'}
 			xmlns="http://www.w3.org/2000/svg"
 		>
 			<path
@@ -33,7 +33,7 @@
 		<div
 			class={[
 				'truncate font-bold tracking-tight text-foreground',
-				compact ? 'text-base leading-none' : 'text-lg leading-tight'
+				compact ? 'text-sm leading-none min-[360px]:text-base' : 'text-lg leading-tight'
 			]}
 		>
 			{t('app.name')}

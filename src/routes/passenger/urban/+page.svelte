@@ -325,15 +325,16 @@
 					{#each activeLineStops as stop, index (stop.id)}
 						{@const eta = getClosestEtaForStop(stop.id)}
 						{@const hold = makeLongPressHandlers(() => openStopDetails(stop.id, true))}
-						<div class="flex items-center justify-between gap-2 py-2.5" {...hold}>
-							<button
-								type="button"
-								class="flex min-w-0 flex-1 items-center gap-2.5 text-start"
-								onclick={() => openStopDetails(stop.id, true)}
-							>
+						<button
+							type="button"
+							class="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-start transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							onclick={() => openStopDetails(stop.id, true)}
+							{...hold}
+						>
+							<span class="flex min-w-0 flex-1 items-center gap-2.5">
 								<span
 									class={[
-										'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums',
+										'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
 										selectedStopId === stop.id
 											? 'bg-primary text-primary-foreground'
 											: 'bg-muted text-muted-foreground'
@@ -342,12 +343,10 @@
 									{index + 1}
 								</span>
 								<span class="truncate text-xs font-medium">{pickLocalized(stop)}</span>
-							</button>
+							</span>
 
-							<button
-								type="button"
-								class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums hover:text-foreground"
-								onclick={() => openStopDetails(stop.id, true)}
+							<span
+								class="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground tabular-nums"
 							>
 								<ClockIcon class="size-3 shrink-0" />
 								{#if !eta}
@@ -359,8 +358,8 @@
 								{:else}
 									<span>{t('urban.etaPaused')}</span>
 								{/if}
-							</button>
-						</div>
+							</span>
+						</button>
 					{/each}
 				</Card.Content>
 			</Card.Root>

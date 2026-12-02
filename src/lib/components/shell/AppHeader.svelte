@@ -48,7 +48,7 @@
 			{#if roleBadge}
 				<Badge
 					variant={badgeVariant}
-					class="min-w-0 shrink truncate px-1.5 text-[10px] sm:px-2 sm:text-[11px]"
+					class="shrink-0 px-1.5 text-[10px] whitespace-nowrap sm:px-2 sm:text-[11px]"
 				>
 					{roleBadge}
 				</Badge>

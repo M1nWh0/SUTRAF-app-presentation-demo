@@ -535,12 +535,19 @@
 						<form onsubmit={handleSaveUrbanLine} class="space-y-3.5 text-xs">
 							<div class="grid grid-cols-2 gap-2.5">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.lineCode')}</Label>
-									<Input bind:value={urbanCode} placeholder="S9" class="h-9 text-xs" required />
+									<Label for="urban-code" class="text-[11px]">{t('admin.lineCode')}</Label>
+									<Input
+										id="urban-code"
+										bind:value={urbanCode}
+										placeholder="S9"
+										class="h-9 text-xs"
+										required
+									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.colorLabel')}</Label>
+									<Label for="urban-color" class="text-[11px]">{t('admin.colorLabel')}</Label>
 									<input
+										id="urban-color"
 										type="color"
 										bind:value={urbanColor}
 										class="h-9 w-full rounded-md border border-input bg-background px-1"
@@ -549,8 +556,9 @@
 							</div>
 
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameEn')}</Label>
+								<Label for="urban-name-en" class="text-[11px]">{t('admin.nameEn')}</Label>
 								<Input
+									id="urban-name-en"
 									bind:value={urbanNameEn}
 									placeholder="Sample Line Name"
 									class="h-9 text-xs"
@@ -558,14 +566,20 @@
 								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameAr')}</Label>
-								<Input bind:value={urbanNameAr} placeholder="اسم الخط" class="h-9 text-xs" />
+								<Label for="urban-name-ar" class="text-[11px]">{t('admin.nameAr')}</Label>
+								<Input
+									id="urban-name-ar"
+									bind:value={urbanNameAr}
+									placeholder="اسم الخط"
+									class="h-9 text-xs"
+								/>
 							</div>
 
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.wilayaLabel')}</Label>
+									<Label for="urban-wilaya" class="text-[11px]">{t('admin.wilayaLabel')}</Label>
 									<select
+										id="urban-wilaya"
 										bind:value={urbanWilayaId}
 										onchange={() => {
 											const first = transportStore.dataset.cities.find(
@@ -581,8 +595,8 @@
 									</select>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.cityLabel')}</Label>
-									<select bind:value={urbanCityId} class={selectClass}>
+									<Label for="urban-city" class="text-[11px]">{t('admin.cityLabel')}</Label>
+									<select id="urban-city" bind:value={urbanCityId} class={selectClass}>
 										{#each urbanCities as c (c.id)}
 											<option value={c.id}>{pickLocalized(c)}</option>
 										{/each}
@@ -592,18 +606,28 @@
 
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.originLabel')}</Label>
-									<Input bind:value={urbanOriginEn} placeholder="Origin" class="h-9 text-xs" />
+									<Label for="urban-origin" class="text-[11px]">{t('admin.originLabel')}</Label>
+									<Input
+										id="urban-origin"
+										bind:value={urbanOriginEn}
+										placeholder="Origin"
+										class="h-9 text-xs"
+									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.destinationLabel')}</Label>
-									<Input bind:value={urbanDestEn} placeholder="Destination" class="h-9 text-xs" />
+									<Label for="urban-dest" class="text-[11px]">{t('admin.destinationLabel')}</Label>
+									<Input
+										id="urban-dest"
+										bind:value={urbanDestEn}
+										placeholder="Destination"
+										class="h-9 text-xs"
+									/>
 								</div>
 							</div>
 
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.statusLabel')}</Label>
-								<select bind:value={urbanStatus} class={selectClass}>
+								<Label for="urban-status" class="text-[11px]">{t('admin.statusLabel')}</Label>
+								<select id="urban-status" bind:value={urbanStatus} class={selectClass}>
 									<option value="active">active</option>
 									<option value="limited">limited</option>
 									<option value="inactive">inactive</option>
@@ -612,11 +636,16 @@
 
 							<!-- 1. Ordered Bus Stops -->
 							<div class="space-y-2 rounded-xl border p-3">
-								<p class="font-semibold">
+								<Label for="urban-add-stop" class="block text-xs font-semibold">
 									1. {t('admin.orderedStopsTitle')} ({urbanStopIds.length})
-								</p>
+								</Label>
 								<div class="flex gap-1.5">
-									<select bind:value={urbanAddStopId} class="{selectClass} flex-1">
+									<select
+										id="urban-add-stop"
+										bind:value={urbanAddStopId}
+										aria-label={t('admin.addStopToRoute')}
+										class="{selectClass} flex-1"
+									>
 										{#each transportStore.dataset.stops as s (s.id)}
 											<option value={s.id}>{pickLocalized(s)}</option>
 										{/each}
@@ -625,7 +654,9 @@
 										type="button"
 										size="sm"
 										variant="outline"
-										class="h-9 shrink-0"
+										class="h-9 min-w-9 shrink-0"
+										aria-label={t('admin.addStopToRoute')}
+										title={t('admin.addStopToRoute')}
 										onclick={() => {
 											if (urbanAddStopId && !urbanStopIds.includes(urbanAddStopId)) {
 												urbanStopIds = [...urbanStopIds, urbanAddStopId];
@@ -650,28 +681,34 @@
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.moveStopUp')}
+													title={t('admin.moveStopUp')}
 													disabled={idx === 0}
 													onclick={() => (urbanStopIds = moveItem(urbanStopIds, idx, -1))}
 												>
-													<ArrowUpIcon class="size-3" />
+													<ArrowUpIcon class="size-3.5" />
 												</Button>
 												<Button
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.moveStopDown')}
+													title={t('admin.moveStopDown')}
 													disabled={idx === urbanStopIds.length - 1}
 													onclick={() => (urbanStopIds = moveItem(urbanStopIds, idx, 1))}
 												>
-													<ArrowDownIcon class="size-3" />
+													<ArrowDownIcon class="size-3.5" />
 												</Button>
 												<Button
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.removeStop')}
+													title={t('admin.removeStop')}
 													onclick={() =>
 														(urbanStopIds = urbanStopIds.filter((item) => item !== sid))}
 												>
-													<XIcon class="size-3" />
+													<XIcon class="size-3.5" />
 												</Button>
 											</div>
 										</div>
@@ -835,8 +872,9 @@
 					<Card.Content class="py-4">
 						<form onsubmit={handleSaveIcRoute} class="space-y-3.5 text-xs">
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameEn')}</Label>
+								<Label for="ic-name-en" class="text-[11px]">{t('admin.nameEn')}</Label>
 								<Input
+									id="ic-name-en"
 									bind:value={icNameEn}
 									placeholder="Algiers → Sétif Express"
 									class="h-9 text-xs"
@@ -844,22 +882,27 @@
 								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameAr')}</Label>
-								<Input bind:value={icNameAr} placeholder="الجزائر ← سطيف" class="h-9 text-xs" />
+								<Label for="ic-name-ar" class="text-[11px]">{t('admin.nameAr')}</Label>
+								<Input
+									id="ic-name-ar"
+									bind:value={icNameAr}
+									placeholder="الجزائر ← سطيف"
+									class="h-9 text-xs"
+								/>
 							</div>
 
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.originCity')}</Label>
-									<select bind:value={icOriginCityId} class={selectClass}>
+									<Label for="ic-origin-city" class="text-[11px]">{t('admin.originCity')}</Label>
+									<select id="ic-origin-city" bind:value={icOriginCityId} class={selectClass}>
 										{#each transportStore.dataset.cities as c (c.id)}
 											<option value={c.id}>{pickLocalized(c)}</option>
 										{/each}
 									</select>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.destinationCity')}</Label>
-									<select bind:value={icDestCityId} class={selectClass}>
+									<Label for="ic-dest-city" class="text-[11px]">{t('admin.destinationCity')}</Label>
+									<select id="ic-dest-city" bind:value={icDestCityId} class={selectClass}>
 										{#each transportStore.dataset.cities as c (c.id)}
 											<option value={c.id}>{pickLocalized(c)}</option>
 										{/each}
@@ -869,22 +912,37 @@
 
 							<div class="grid grid-cols-2 gap-2.5">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.distanceKm')}</Label>
-									<Input type="number" bind:value={icDistanceKm} class="h-9 text-xs" />
+									<Label for="ic-distance-km" class="text-[11px]">{t('admin.distanceKm')}</Label>
+									<Input
+										id="ic-distance-km"
+										type="number"
+										bind:value={icDistanceKm}
+										class="h-9 text-xs"
+									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.durationMin')}</Label>
-									<Input type="number" bind:value={icDurationMin} class="h-9 text-xs" />
+									<Label for="ic-duration-min" class="text-[11px]">{t('admin.durationMin')}</Label>
+									<Input
+										id="ic-duration-min"
+										type="number"
+										bind:value={icDurationMin}
+										class="h-9 text-xs"
+									/>
 								</div>
 							</div>
 
 							<!-- 1. Ordered Bus Stops -->
 							<div class="space-y-2 rounded-xl border p-3">
-								<p class="font-semibold">
+								<Label for="ic-add-stop" class="block text-xs font-semibold">
 									1. {t('admin.orderedStopsTitle')} ({icStopIds.length})
-								</p>
+								</Label>
 								<div class="flex gap-1.5">
-									<select bind:value={icAddStopId} class="{selectClass} flex-1">
+									<select
+										id="ic-add-stop"
+										bind:value={icAddStopId}
+										aria-label={t('admin.addStopToRoute')}
+										class="{selectClass} flex-1"
+									>
 										{#each transportStore.dataset.stops as s (s.id)}
 											<option value={s.id}>{pickLocalized(s)}</option>
 										{/each}
@@ -893,7 +951,9 @@
 										type="button"
 										size="sm"
 										variant="outline"
-										class="h-9 shrink-0"
+										class="h-9 min-w-9 shrink-0"
+										aria-label={t('admin.addStopToRoute')}
+										title={t('admin.addStopToRoute')}
 										onclick={() => {
 											if (icAddStopId && !icStopIds.includes(icAddStopId)) {
 												icStopIds = [...icStopIds, icAddStopId];
@@ -918,27 +978,33 @@
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.moveStopUp')}
+													title={t('admin.moveStopUp')}
 													disabled={idx === 0}
 													onclick={() => (icStopIds = moveItem(icStopIds, idx, -1))}
 												>
-													<ArrowUpIcon class="size-3" />
+													<ArrowUpIcon class="size-3.5" />
 												</Button>
 												<Button
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.moveStopDown')}
+													title={t('admin.moveStopDown')}
 													disabled={idx === icStopIds.length - 1}
 													onclick={() => (icStopIds = moveItem(icStopIds, idx, 1))}
 												>
-													<ArrowDownIcon class="size-3" />
+													<ArrowDownIcon class="size-3.5" />
 												</Button>
 												<Button
 													type="button"
 													size="icon-xs"
 													variant="ghost"
+													aria-label={t('admin.removeStop')}
+													title={t('admin.removeStop')}
 													onclick={() => (icStopIds = icStopIds.filter((item) => item !== sid))}
 												>
-													<XIcon class="size-3" />
+													<XIcon class="size-3.5" />
 												</Button>
 											</div>
 										</div>
@@ -1091,8 +1157,9 @@
 					<Card.Content class="py-4">
 						<form onsubmit={handleSaveStop} class="space-y-3.5 text-xs">
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameEn')}</Label>
+								<Label for="stop-name-en" class="text-[11px]">{t('admin.nameEn')}</Label>
 								<Input
+									id="stop-name-en"
 									bind:value={stopNameEn}
 									placeholder="Didouche Mourad Stop"
 									class="h-9 text-xs"
@@ -1100,14 +1167,20 @@
 								/>
 							</div>
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.nameAr')}</Label>
-								<Input bind:value={stopNameAr} placeholder="محطة ديدوش مراد" class="h-9 text-xs" />
+								<Label for="stop-name-ar" class="text-[11px]">{t('admin.nameAr')}</Label>
+								<Input
+									id="stop-name-ar"
+									bind:value={stopNameAr}
+									placeholder="محطة ديدوش مراد"
+									class="h-9 text-xs"
+								/>
 							</div>
 
 							<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.wilayaLabel')}</Label>
+									<Label for="stop-wilaya" class="text-[11px]">{t('admin.wilayaLabel')}</Label>
 									<select
+										id="stop-wilaya"
 										bind:value={stopWilayaId}
 										onchange={() => {
 											const first = transportStore.dataset.cities.find(
@@ -1123,8 +1196,8 @@
 									</select>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.cityLabel')}</Label>
-									<select bind:value={stopCityId} class={selectClass}>
+									<Label for="stop-city" class="text-[11px]">{t('admin.cityLabel')}</Label>
+									<select id="stop-city" bind:value={stopCityId} class={selectClass}>
 										{#each stopCities as c (c.id)}
 											<option value={c.id}>{pickLocalized(c)}</option>
 										{/each}
@@ -1133,8 +1206,8 @@
 							</div>
 
 							<div class="space-y-1">
-								<Label class="text-[11px]">{t('admin.stopKind')}</Label>
-								<select bind:value={stopKind} class={selectClass}>
+								<Label for="stop-kind" class="text-[11px]">{t('admin.stopKind')}</Label>
+								<select id="stop-kind" bind:value={stopKind} class={selectClass}>
 									<option value="urban">urban</option>
 									<option value="intercity">intercity</option>
 									<option value="hub">hub</option>
@@ -1143,8 +1216,9 @@
 
 							<div class="grid grid-cols-2 gap-2.5">
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.longitude')}</Label>
+									<Label for="stop-lng" class="text-[11px]">{t('admin.longitude')}</Label>
 									<Input
+										id="stop-lng"
 										type="number"
 										step="0.0001"
 										bind:value={stopLng}
@@ -1153,8 +1227,9 @@
 									/>
 								</div>
 								<div class="min-w-0 space-y-1">
-									<Label class="text-[11px]">{t('admin.latitude')}</Label>
+									<Label for="stop-lat" class="text-[11px]">{t('admin.latitude')}</Label>
 									<Input
+										id="stop-lat"
 										type="number"
 										step="0.0001"
 										bind:value={stopLat}

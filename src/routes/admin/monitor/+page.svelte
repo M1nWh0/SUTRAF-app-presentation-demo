@@ -193,19 +193,19 @@
 				<div class="flex flex-wrap items-center gap-2">
 					<span class="inline-flex items-center gap-1">
 						<span class="size-2.5 rounded-full bg-[#15803d]"></span>
-						Running
+						{t('app.tripStatuses.Running')}
 					</span>
 					<span class="inline-flex items-center gap-1">
 						<span class="size-2.5 rounded-full bg-[#d97706]"></span>
-						Paused
+						{t('app.tripStatuses.Paused')}
 					</span>
 					<span class="inline-flex items-center gap-1">
 						<span class="size-2.5 rounded-full bg-[#2563eb]"></span>
-						Scheduled
+						{t('app.tripStatuses.Scheduled')}
 					</span>
 					<span class="inline-flex items-center gap-1">
 						<span class="size-2.5 rounded-full bg-[#475569]"></span>
-						Completed
+						{t('app.tripStatuses.Completed')}
 					</span>
 				</div>
 				{#if selectedItem}
@@ -374,7 +374,7 @@
 										type="button"
 										size="xs"
 										variant={snap.speedKmh === presetSpeed ? 'default' : 'outline'}
-										class="h-6 px-2 text-[10px] tabular-nums"
+										class="px-2.5 text-[11px] tabular-nums"
 										onclick={() => applySpeed(trip.id, presetSpeed)}
 									>
 										{presetSpeed} km/h

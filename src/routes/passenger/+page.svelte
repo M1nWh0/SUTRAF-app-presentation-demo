@@ -117,7 +117,7 @@
 			<h2 class="text-sm font-semibold">{t('passengerHome.linesInCity')}</h2>
 			<a
 				href={resolve('/passenger/urban')}
-				class="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
+				class="inline-flex min-h-8 items-center gap-0.5 rounded-md px-1 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<span>{t('passengerHome.viewAll')}</span>
 				<ChevronRightIcon class="size-3.5 rtl:rotate-180" />

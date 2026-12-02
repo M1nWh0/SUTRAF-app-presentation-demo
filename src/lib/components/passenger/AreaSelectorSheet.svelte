@@ -156,7 +156,8 @@
 					<Input
 						bind:value={wilayaQuery}
 						placeholder={t('area.searchWilaya')}
-						class="h-8 ps-8 text-xs"
+						aria-label={t('area.searchWilaya')}
+						class="h-9 ps-8 text-xs"
 					/>
 				</div>
 				<div class="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto pe-1">
@@ -193,7 +194,8 @@
 					<Input
 						bind:value={cityQuery}
 						placeholder={t('area.searchCity')}
-						class="h-8 ps-8 text-xs"
+						aria-label={t('area.searchCity')}
+						class="h-9 ps-8 text-xs"
 					/>
 				</div>
 				{#if citiesInDraftWilaya.length === 0}

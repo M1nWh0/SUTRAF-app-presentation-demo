@@ -20,7 +20,15 @@ export const messages = {
 			cancel: 'Cancel',
 			simulated: 'Simulated',
 			sampleDemo: 'Sample demo data',
-			wilayaPrefix: 'Wilaya'
+			wilayaPrefix: 'Wilaya',
+			viewSourceGithub: 'View source on GitHub',
+			tripStatuses: {
+				Running: 'Running',
+				Paused: 'Paused',
+				Scheduled: 'Scheduled',
+				Completed: 'Completed',
+				Inactive: 'Inactive'
+			}
 		},
 		landing: {
 			heroTitle: 'Choose a demo workspace',
@@ -270,6 +278,9 @@ export const messages = {
 			descriptionLabel: 'Description',
 			orderedStopsTitle: 'Ordered stops',
 			addStopToRoute: 'Add stop to route',
+			moveStopUp: 'Move stop up',
+			moveStopDown: 'Move stop down',
+			removeStop: 'Remove stop from route',
 			geometryTitle: 'Route geometry & preview',
 			syncFromStops: 'Sync geometry from stops',
 			tapMapAddPoint: 'Tap the map preview to append a route point, or sync directly from stops.',
@@ -399,7 +410,15 @@ export const messages = {
 			cancel: 'إلغاء',
 			simulated: 'محاكاة',
 			sampleDemo: 'بيانات تجريبية',
-			wilayaPrefix: 'ولاية'
+			wilayaPrefix: 'ولاية',
+			viewSourceGithub: 'عرض الكود المصدري على GitHub',
+			tripStatuses: {
+				Running: 'قيد التشغيل',
+				Paused: 'متوقف مؤقتاً',
+				Scheduled: 'مجدولة',
+				Completed: 'مكتملة',
+				Inactive: 'غير نشطة'
+			}
 		},
 		landing: {
 			heroTitle: 'اختر مساحة العمل التجريبية',
@@ -647,6 +666,9 @@ export const messages = {
 			descriptionLabel: 'الوصف',
 			orderedStopsTitle: 'المحطات المرتبة',
 			addStopToRoute: 'إضافة محطة للمسار',
+			moveStopUp: 'نقل المحطة للأعلى',
+			moveStopDown: 'نقل المحطة للأسفل',
+			removeStop: 'إزالة المحطة من المسار',
 			geometryTitle: 'هندسة المسار والمعاينة',
 			syncFromStops: 'مزامنة الهندسة من المحطات',
 			tapMapAddPoint: 'اضغط على الخريطة لإضافة نقطة مسار أو قم بالمزامنة من المحطات.',

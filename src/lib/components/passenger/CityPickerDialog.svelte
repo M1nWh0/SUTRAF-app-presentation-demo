@@ -67,6 +67,7 @@
 				<Input
 					bind:value={query}
 					placeholder={t('intercity.searchCityPlaceholder')}
+					aria-label={t('intercity.searchCityPlaceholder')}
 					class="h-9 ps-8 text-xs"
 				/>
 			</div>
