@@ -129,4 +129,36 @@ describe('transportService + local persistence', () => {
 		).toBe(true);
 		expect(service.validateCurrentDataset().valid).toBe(true);
 	});
+
+	it('synchronizes Driver pause, Admin resume/speed, and Passenger derived live coordinates via shared storage', () => {
+		const sharedStorage = createMemoryStorage();
+		const driverSide = createTransportService(createTransportRepository(sharedStorage));
+		const adminSide = createTransportService(createTransportRepository(sharedStorage));
+		const passengerSide = createTransportService(createTransportRepository(sharedStorage));
+
+		const t0 = Date.now();
+		driverSide.transitionTripStatus('trip-u-s1-a', 'Paused', t0);
+		const paused1 = passengerSide
+			.getUrbanLineDetails('line-alg-s1', t0 + 10_000)
+			?.trips.find((x) => x.trip.id === 'trip-u-s1-a');
+		const paused2 = passengerSide
+			.getUrbanLineDetails('line-alg-s1', t0 + 120_000)
+			?.trips.find((x) => x.trip.id === 'trip-u-s1-a');
+		expect(paused1?.snapshot.status).toBe('Paused');
+		expect(paused1?.snapshot.etaAvailable).toBe(false);
+		expect(paused2?.snapshot.coordinates).toEqual(paused1?.snapshot.coordinates);
+
+		adminSide.transitionTripStatus('trip-u-s1-a', 'Running', t0 + 120_000);
+		adminSide.setTripSpeed('trip-u-s1-a', 60, t0 + 120_000);
+		const resumedNow = passengerSide
+			.getUrbanLineDetails('line-alg-s1', t0 + 120_000)
+			?.trips.find((x) => x.trip.id === 'trip-u-s1-a');
+		const resumedLater = passengerSide
+			.getUrbanLineDetails('line-alg-s1', t0 + 240_000)
+			?.trips.find((x) => x.trip.id === 'trip-u-s1-a');
+		expect(resumedNow?.snapshot.status).toBe('Running');
+		expect(resumedLater?.snapshot.travelledKm).toBeGreaterThan(
+			resumedNow?.snapshot.travelledKm ?? 0
+		);
+	});
 });

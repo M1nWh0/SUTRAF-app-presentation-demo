@@ -16,13 +16,14 @@ phase. Do not mark work complete without test evidence.
 - [x] Phase 6 --- Driver workspace
 - [x] Phase 7 --- Admin workspace and route editor
 - [x] Phase 8 --- Integration, localization and responsive polish
+- [x] Pre-deployment Improvements --- 69 wilayas, OSRM road geometry, timestamp simulation, shared maps & UI consistency
 - [ ] Phase 9 --- Deployment readiness and Vercel
 - [ ] Phase 10 --- Capacitor Android packaging (time permitting)
 
-**Current phase:** Stopped after Phase 8 per user goal update (Phases 9–10 deferred)\
-**Last completed phase:** Phase 8 --- Integration, localization and responsive polish\
+**Current phase:** Ready for final verification before Phase 9 (Vercel deployment & Capacitor deferred)\
+**Last completed phase:** Pre-deployment Improvements and Integrations (post-Phase 8)\
 **Current blocker:** None recorded\
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ---
 
@@ -334,6 +335,38 @@ phase. Do not mark work complete without test evidence.
 ## **Known issues / decisions:**
 
 - Fixed a production-only `maplibre-gl@6.20.0` worker loading failure (`Worker failed to load`) caught during headless Chrome preview testing by calling `maplibre.setWorkerUrl(...)` with a lazy Vite `?url` asset import.
+
+---
+
+## Pre-deployment Improvements and Integrations (Post-Phase 8)
+
+- [x] **69-wilaya location expansion:** Expanded `algeria-locations.js` from 4 demo wilayas / 12 cities to all **69 official Algerian wilayas** (`wilaya-01` through `wilaya-69`, including wilayas `59`–`69`) with 1–3 bilingual English/Arabic cities per wilaya (`135` cities, `7` urban lines, `4` intercity routes, `29` stops, `9` buses, `4` drivers, and `12` scheduled/running/paused trips in seed), keeping all legacy seed IDs compatible and adding Guelma (`wilaya-24`) demo coverage.
+- [x] **OSRM road-following geometry & Route Editor workflow:** Added `.env.example` (`VITE_OSRM_BASE_URL` defaulting to `https://router.project-osrm.org`), `src/lib/services/routing-service.js` (`fetchOsrmRoute`, `buildWaypointsWithShaping`, `buildSchematicRouteFallback`), precomputed OSRM geometries in `src/lib/data/precomputed-osrm-routes.js` for **9 priority routes** (6 urban: `line-alg-s1`, `line-alg-s2`, `line-bez-b1`, `line-cst-c1`, `line-bja-b1`, `line-glm-g1`; 3 intercity: `ic-alg-bejaia`, `ic-cst-bejaia`, `ic-cst-guelma`; while leaving `line-orn-o1` and `ic-alg-oran` intentionally `schematic` as baseline comparison routes), and separated **1. Ordered Bus Stops -> 2. Optional Intermediate Shaping Points -> 3. Resulting Route Geometry** in `/admin/routes`.
+- [x] **Automatic timestamp-based simulation:** Replaced manual progress sliders and percent-step controls across Driver & Admin with timestamp-driven calculation (`status`, `speedKmh`, `startedAt`, `elapsedBeforeCurrentRunMs`, `updatedAt`), full LineString Haversine distance/bearing/stop projection (`src/lib/domain/geometry.js`, `src/lib/domain/simulation.js`), reference-counted in-memory `transportStore.startLiveClock()` (`$state.raw` dataset store), Start/Pause/Resume/Finish/Reset transitions, and speed editing (`km/h` presets + numeric input with elapsed-time rebasing to avoid jumps).
+- [x] **Shared MapLibre monitoring across roles:** Extended `TransitMap.svelte` with multi-route overlays, optional amber shaping-point markers, status-colored bus markers with rotated heading chevrons (`sutraf-bus-arrow`), and focus controls; added a prominent map console in `/driver`, upgraded `/admin/monitor` into a shared multi-vehicle monitoring map & inspector, and updated Passenger views to read live timestamp snapshots without simulation controls.
+- [x] **UI clipping fixes & Admin consistency:** Added `AdminPageHeader.svelte`, fixed Tailwind v4 `Bits-UI` `Tabs` selectors (`data-[orientation=*]` & `data-[state=active]`), fixed `Card.Content` `flex-row`, explicit `grid-cols-1` tracks, `min-w-0` / `break-words`, dialog bounds (`end-4`, viewport-capped width), and compact header spacing (`BrandMark` / `AppHeader` / Passenger area button) so every route renders cleanly at `320px`, `360px`, `390px`, `430px`, and `1280px` desktop in EN LTR / AR RTL and Light / Dark themes (`0` layout issues).
+- [x] **Legacy storage compatibility & tests:** Added `src/lib/repositories/migration.spec.js` and cross-role storage sync test in `src/lib/services/transport-service.spec.js` alongside domain/data/routing specs (`8` test files, `31` unit tests).
+
+## **Files/modules created or changed:**
+
+- **Domain & Data:** `src/lib/domain/models.js`, `src/lib/domain/validation.js`, `src/lib/domain/geometry.js`, `src/lib/domain/simulation.js`, `src/lib/data/algeria-locations.js`, `src/lib/data/precomputed-osrm-routes.js`, `src/lib/data/seed.js`
+- **Services, Storage & Stores:** `.env.example`, `src/lib/services/routing-service.js`, `src/lib/services/transport-service.js`, `src/lib/repositories/migration.js`, `src/lib/repositories/persistence.js`, `src/lib/stores/transport.svelte.js`, `src/lib/i18n/messages.js`
+- **UI & Map Components:** `src/lib/components/map/TransitMap.svelte`, `src/lib/components/shell/AdminPageHeader.svelte`, `src/lib/components/shell/AppHeader.svelte`, `src/lib/components/shell/BottomNav.svelte`, `src/lib/components/shell/ConfirmDialog.svelte`, `src/lib/components/BrandMark.svelte`, `src/lib/components/passenger/AreaSelectorSheet.svelte`, `src/lib/components/passenger/CityPickerDialog.svelte`, `src/lib/components/passenger/QrScannerDialog.svelte`, `src/lib/components/ui/dialog/dialog-content.svelte`, `src/lib/components/ui/tabs/{tabs,tabs-list,tabs-trigger}.svelte`
+- **Routes:** `src/routes/+page.svelte`, `src/routes/passenger/{+layout,+page,urban/+page,intercity/+page,profile/+page}.svelte`, `src/routes/driver/{+page,profile/+page}.svelte`, `src/routes/admin/{+page,routes/+page,fleet/+page,monitor/+page}.svelte`
+- **Unit Tests:** `src/lib/domain/geometry.spec.js`, `src/lib/domain/simulation.spec.js`, `src/lib/data/algeria-locations.spec.js`, `src/lib/services/routing-service.spec.js`, `src/lib/repositories/migration.spec.js`, `src/lib/services/transport-service.spec.js`
+
+## **Tests/commands and results:**
+
+- `pnpm check`: `svelte-check found 0 errors and 0 warnings`
+- `pnpm lint`: Prettier + ESLint clean
+- `pnpm test`: `8 test files passed (31 tests passed)`
+- `pnpm build`: passed with `@sveltejs/adapter-vercel` (all routes prerendered)
+- Headless Chrome verification (`vite preview` on `127.0.0.1:4178` across `320px`, `360px`, `390px`, `430px`, `1280px`; EN LTR & AR RTL; Light & Dark): `layoutIssuesCount: 0`, `sliders: 0`, live vehicle coordinate progression, Driver pause -> Passenger paused status sync, Admin resume sync, `v1` legacy storage -> 69 wilayas migration, and visual inspection of regenerated screenshots all passed.
+
+## **Known issues / decisions:**
+
+- Root cause of an initial `/admin/monitor` main-thread freeze in headless Chrome was deep Svelte 5 reactive proxy wrapping over ~18,000 OSRM polyline coordinates combined with redundant full-route GeoJSON uploads on clock ticks; resolved by switching `transportStore.dataset` to `$state.raw`, caching polyline/stop projections per simulation snapshot, decoupling static route layers from `nowMs`, and updating only changed MapLibre GeoJSON sources.
+- Precomputed road geometries keep static offline/preview builds fast without external OSRM calls during initial load, while Admin `/admin/routes` still calls live OSRM when editing routes and degrades gracefully to schematic stop-plus-shaping polylines with an explicit warning notice if OSRM is unreachable.
 
 ## Phase 9 --- Deployment readiness and Vercel
 

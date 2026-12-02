@@ -49,10 +49,11 @@ These fixed frontend credentials separate the three demonstration workspaces (th
 
 ## Optional Environment Variables
 
-No environment variables are required to run or deploy SUTRAF. If you want to swap the map tile/style provider, copy `.env.example` to `.env` (or configure in Vercel Project Settings):
+No environment variables are required to run or deploy SUTRAF. If you want to customize the map tiles or OSRM routing endpoint, copy `.env.example` to `.env` (or configure in Vercel Project Settings):
 
 - `VITE_MAP_STYLE_URL` — Custom MapLibre style JSON URL.
 - `VITE_MAP_TILE_URL` — Custom XYZ raster tile URL template (defaults to OpenStreetMap standard tiles with required attribution).
+- `VITE_OSRM_BASE_URL` — OSRM HTTP routing server base URL used by the Admin route editor (defaults to `https://router.project-osrm.org`). When unreachable, route editing automatically degrades to schematic point-to-point geometry with a warning banner.
 
 ## Deploying to Vercel
 
@@ -72,8 +73,9 @@ pnpm dlx vercel --prod
 
 ## Known Limitations
 
-- **Local-only persistence:** Admin edits, driver trip progress, and passenger waiting intents persist in browser `localStorage` (`sutraf.dataset.v1`). They synchronize across tabs in the same browser profile, **not** across separate devices or users.
-- **Simulated telemetry:** Vehicle coordinates and stop ETAs are interpolated client-side from mock route geometry; there is no real GPS tracking, WebSocket server, or backend database.
+- **Local-only persistence:** Admin edits, driver simulation transitions (`startedAt`, `elapsedBeforeCurrentRunMs`, `speedKmh`), and passenger waiting intents persist in browser `localStorage` (`sutraf.dataset.v1`). Legacy `v1` datasets migrate automatically to the 69-wilaya dataset, synchronizing across tabs in the same browser profile, **not** across separate devices or users.
+- **Simulated time-based telemetry:** Vehicle coordinates, headings, and stop ETAs are calculated client-side along full route polylines (precomputed OSRM road routes for priority corridors or schematic/shaping-point routes) from elapsed simulation time and expected `speedKmh`. There is no real GPS tracking, WebSocket server, or backend database.
+- **OSRM demo server usage:** Selected urban and intercity demo routes use precomputed OSRM road geometries bundled in the seed dataset so Passenger, Driver, and Admin maps work offline/without runtime OSRM rate limits. Live OSRM requests happen only when an Admin clicks **Generate road route** and automatically degrade to schematic fallback on failure.
 - **Urban Card QR Scanner:** Requests camera access only on explicit user action for demonstration preview; QR decoding, card formats, and fare logic are intentionally not implemented.
 - **Map Tiles:** Public OpenStreetMap tile servers are best-effort and subject to OSM usage policies; configure a dedicated provider via `VITE_MAP_STYLE_URL` / `VITE_MAP_TILE_URL` for heavy presentation traffic.
 
