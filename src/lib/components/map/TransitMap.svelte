@@ -10,7 +10,9 @@
 		DEFAULT_CENTER,
 		DEFAULT_ZOOM,
 		URBAN_STOP_MIN_ZOOM,
-		getMapStyleConfig
+		classifyMapError,
+		getMapStyleConfig,
+		isBrowserOnline
 	} from '#lib/config/map-config.js';
 	import { computeBounds } from '#lib/domain/geometry.js';
 	import { t } from '#lib/stores/preferences.svelte.js';
@@ -97,6 +99,9 @@
 	let lastStopsSyncKey = '';
 	let lastBusesSyncKey = '';
 	let lastFocusTrigger = 0;
+	let usingOfflineStyle = false;
+	/** @type {(() => void) | null} */
+	let cleanupConnectivityListeners = null;
 
 	/** Build crisp north-pointing white chevron RGBA sprite for bus direction overlays. */
 	function createDirectionArrowImage() {
@@ -412,9 +417,14 @@
 			];
 			const initialCenter = initialPoints[0] ?? DEFAULT_CENTER;
 
+			usingOfflineStyle = !isBrowserOnline();
+			if (usingOfflineStyle) {
+				tileWarning = true;
+			}
+
 			const instance = new maplibre.Map({
 				container: containerEl,
-				style: getMapStyleConfig(),
+				style: getMapStyleConfig({ offline: usingOfflineStyle }),
 				center: initialCenter,
 				zoom: DEFAULT_ZOOM,
 				attributionControl: { compact: true }
@@ -422,8 +432,9 @@
 
 			map = instance;
 
-			instance.on('load', () => {
-				if (!map) return;
+			/** @param {any} targetMap */
+			function attachVectorLayers(targetMap) {
+				if (!map || map !== targetMap || instance.getSource('sutraf-route')) return;
 				try {
 					if (!instance.hasImage('sutraf-bus-arrow')) {
 						instance.addImage('sutraf-bus-arrow', createDirectionArrowImage());
@@ -618,7 +629,30 @@
 				mapReady = true;
 				loading = false;
 				fitToContent();
-			});
+			}
+
+			// Attach vector overlays on style.load so route/bus data renders even when tiles fail/offline.
+			instance.on('style.load', () => attachVectorLayers(instance));
+			instance.on('load', () => attachVectorLayers(instance));
+
+			const handleOffline = () => {
+				tileWarning = true;
+			};
+			const handleOnline = () => {
+				if (usingOfflineStyle && map) {
+					usingOfflineStyle = false;
+					tileWarning = false;
+					map.setStyle(getMapStyleConfig({ offline: false }));
+				}
+			};
+			if (typeof window !== 'undefined') {
+				window.addEventListener('offline', handleOffline);
+				window.addEventListener('online', handleOnline);
+				cleanupConnectivityListeners = () => {
+					window.removeEventListener('offline', handleOffline);
+					window.removeEventListener('online', handleOnline);
+				};
+			}
 
 			instance.on('zoom', () => {
 				currentZoom = instance.getZoom();
@@ -677,14 +711,17 @@
 			instance.on('touchmove', clearLongPress);
 
 			instance.on('error', (event) => {
-				// Only trigger full fallback if MapLibre fails before initial load (e.g. WebGL/style failure).
-				if (!mapReady && event?.error) {
-					loading = false;
-					mapFailed = true;
+				const outcome = classifyMapError(event, mapReady);
+				if (outcome === 'tile-warning') {
+					tileWarning = true;
+					if (!mapReady && instance.isStyleLoaded?.()) {
+						attachVectorLayers(instance);
+					}
 					return;
 				}
-				if (event?.sourceId === 'osm-raster') {
-					tileWarning = true;
+				if (outcome === 'fatal-fallback') {
+					loading = false;
+					mapFailed = true;
 				}
 			});
 		} catch {
@@ -695,6 +732,8 @@
 
 	onDestroy(() => {
 		clearLongPress();
+		cleanupConnectivityListeners?.();
+		cleanupConnectivityListeners = null;
 		if (map) {
 			map.remove();
 			map = null;
